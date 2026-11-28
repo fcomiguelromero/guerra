@@ -1855,12 +1855,34 @@ function crearMotor(env) {
     var nc = doc.gente.filter(function (x) { return x.combate; }).length, nb = nc * (nc - 1) / 2;
     return { mias: g.combate ? nb - (nc - 1) : nb, of: nc % 2 ? nc : nc - 1 };
   }
+  // Ficha de filiación del soldado para la orden de movilización: su foto grapada y sus datos a máquina.
+  function fichaFiliacion(doc, g, foto) {
+    var M = 'font-family:\'Courier New\',Courier,monospace', fila = function (k, v) {
+      return '<tr><td style="padding:3px 0 0;' + M + ';font-size:10px;letter-spacing:1px;color:#6b5d43">' + esc(k) + '</td></tr>' +
+        '<tr><td style="padding:0 0 4px;border-bottom:1px dashed #d8cfb8;' + M + ';font-size:14px;font-weight:bold;color:#2a2418;text-transform:uppercase">' + v + '</td></tr>';
+    };
+    var cara = foto ? '<img src="cid:foto" width="112" height="112" alt="Foto de ' + esc(g.nombre) + '" style="display:block;width:112px;height:112px;border:0">'
+      : '<div style="width:112px;height:112px;background-color:#3b2f1c;color:#f4eedd;text-align:center;' + M + ';font-size:56px;line-height:112px;font-weight:bold">' + esc(String(g.nombre).charAt(0).toUpperCase()) + '</div>';
+    var num = (String(doc.id).slice(-4) + '-' + String(g.id).slice(-4)).toUpperCase();
+    var incorp = new Date(ahora()).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #d8cfb8;background-color:#fbf8f0"><tr>' +
+      '<td valign="top" width="136" style="padding:12px 0 12px 12px"><div style="padding:6px 6px 4px;background-color:#fffefa;border:1px solid #e5dfcf">' + cara +
+        '<div style="padding:5px 0 0;text-align:center;' + M + ';font-size:10px;letter-spacing:1px;color:#3b2f1c">FIG. 1 · ' + esc(String(g.nombre).toUpperCase()) + '</div></div></td>' +
+      '<td valign="top" style="padding:12px 12px 10px 14px"><div style="' + M + ';font-size:11px;font-weight:bold;letter-spacing:2px;color:#3b2f1c;padding:0 0 4px">FICHA DE FILIACIÓN N.º ' + esc(num) + '</div>' +
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' +
+        fila('NOMBRE', esc(g.nombre)) + fila('GRADO', esc(GRADOS[g.grado || 0] || GRADOS[0])) + fila('DESTINO', esc(doc.nombre)) +
+        fila('INCORPORACIÓN', esc(incorp)) + (g.frase ? fila('GRITO DE GUERRA', '«' + esc(g.frase) + '»') : '') + '</table>' +
+        '<div style="padding:8px 0 0"><span style="display:inline-block;padding:2px 8px;border:3px double #1f6b3a;border-radius:6px;color:#1f6b3a;' + M + ';font-weight:bold;font-size:13px;letter-spacing:2px">APTO PARA EL COMBATE</span></div></td>' +
+      '</tr></table>';
+  }
   function componerOrden(doc, g, enlace) {
     var k = cuentasDe(doc, g), mias = k.mias, of = k.of;
     var tropa = doc.tropa ? env.leerFoto('tropa:' + doc.id) : null;
+    var foto = g.foto ? env.leerFoto(g.foto) : null;
+    if (foto && !/^data:image\//.test(String(foto))) foto = null;
     var c = doc.correo || {};
     var lp = preguntas(doc);
-    var cuerpo = '<p style="margin:0 0 14px;font-size:19px;font-weight:bold">' + esc(g.nombre) + ', la patria te reclama.</p>' + parrafos(c.apertura) +
+    var cuerpo = fichaFiliacion(doc, g, foto) + '<p style="margin:0 0 14px;font-size:19px;font-weight:bold">' + esc(g.nombre) + ', la patria te reclama.</p>' + parrafos(c.apertura) +
       '<p style="margin:0 0 4px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#b3aecf">' + (lp.length > 1 ? 'Qué se dirime, una pregunta por ofensiva' : 'Qué se dirime') + '</p>' +
       '<p style="margin:0 0 18px;font-size:20px;font-weight:bold;color:#ffffff">' + lp.map(esc).join('<br>') + '</p>' +
       cifrasCorreo([[mias, mias === 1 ? 'batalla por votar' : 'batallas por votar'], [of, of === 1 ? 'ofensiva' : 'ofensivas']]) +
@@ -1868,14 +1890,14 @@ function crearMotor(env) {
         ? 'La primera ofensiva ya está abierta; cada mañana a las ' + HORA_OFENSIVA + ':00 se abre otra y te avisamos.'
         : 'Todas abiertas ya: vota a tu ritmo.') + '</p>' +
       (doc.llamamiento && doc.llamamiento.activo ? '' : '<p style="margin:0 0 8px;font-weight:bold;color:#5ef0d0">Así es esta guerra</p>' + listaCorreo(resumenJuego(doc), urlApp())) +
+      (tropa ? '<div style="margin:18px 0 4px;padding:8px;background-color:#fbf8f0;border:1px solid #e5dfcf"><img src="cid:tropa" width="470" alt="Los combatientes de la ' + esc(doc.nombre) + '" style="display:block;width:100%;max-width:470px;height:auto;border:0">' +
+        '<div style="padding:8px 4px 0;font-family:\'Courier New\',Courier,monospace;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#3b2f1c;text-align:center">Fig. 2 · Tu unidad: ' + plural(doc.gente.filter(function (x) { return x.combate; }).length, 'combatiente', 'combatientes') + ' · ¡que empiece el combate!</div></div>' : '') +
       botonCorreo(enlace, 'Entrar a la guerra') + consejoApp() + parrafos(c.remate) + pieFirma(doc, true);
     var extras = ['las ordenanzas'].concat(doc.extras.porra ? ['la porra'] : []).concat(['las crónicas']);
     return {
       para: g.correo, nombre: nombreMando(doc), asunto: c.asunto || '¡Comienza la ' + doc.nombre + '!',
-      html: marcoCorreo(doc, cuerpo, 'Dentro tienes ' + enumerar(extras) + '.', { expediente: true, fecha: ahora(), pestana: 'Orden', negociado: 'NEGOCIADO DE RECLUTAMIENTO', titulo: 'Orden de movilización', sello: 'Urgente', sello2: 'Incorporación inmediata',
-        cabecera: tropa ? '<img src="cid:tropa" width="490" alt="Los combatientes de la ' + esc(doc.nombre) + '" style="display:block;width:100%;max-width:490px;height:auto;border:0">' +
-          '<div style="padding:8px 4px 0;font-family:\'Courier New\',Courier,monospace;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#3b2f1c;text-align:center">Fig. 1 · ' + plural(doc.gente.filter(function (x) { return x.combate; }).length, 'combatiente', 'combatientes') + ' · ¡que empiece el combate!</div>' : '' }),
-      imagenes: tropa ? [{ cid: 'tropa', datos: tropa }] : [],
+      html: marcoCorreo(doc, cuerpo, 'Dentro tienes ' + enumerar(extras) + '.', { expediente: true, fecha: ahora(), pestana: 'Orden', negociado: 'NEGOCIADO DE RECLUTAMIENTO', titulo: 'Orden de movilización', sello: 'Urgente', sello2: 'Incorporación inmediata' }),
+      imagenes: (tropa ? [{ cid: 'tropa', datos: tropa }] : []).concat(foto ? [{ cid: 'foto', datos: foto }] : []),
       texto: (c.apertura ? c.apertura + '\n\n' : '') + 'Entra a la guerra con tu enlace personal (no lo reenvíes): ' + enlace + (c.remate ? '\n\n' + c.remate : '')
     };
   }

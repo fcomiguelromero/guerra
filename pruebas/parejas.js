@@ -99,6 +99,12 @@ const quieto = async (p) => { await p.waitForLoadState('networkidle'); await p.w
     await m.locator('[data-a="declararYa"]').click();
     await m.waitForFunction(() => location.hash === '#/cuartel');
     const correos = (await api('_prueba', {})).correos.filter((c) => /Comienza/.test(c.asunto));
+    // La orden de movilización de Lucía lleva su ficha de filiación con su foto.
+    const deLucia = correos.find((c) => c.para === 'c0@ejemplo.test');
+    assert.ok(/FICHA DE FILIACIÓN/.test(deLucia.html) && /cid:foto/.test(deLucia.html) && deLucia.imagenes.some((im) => im.cid === 'foto'), 'la orden lleva la ficha con la foto');
+    fs.writeFileSync(path.join(SALIDA, 'correo-orden-lucia.html'), deLucia.imagenes.reduce((h, im) => h.split('cid:' + im.cid).join(im.datos), deLucia.html));
+    const deJavi = correos.find((c) => c.para === 'c3@ejemplo.test');
+    assert.ok(/FICHA DE FILIACIÓN/.test(deJavi.html) && !/cid:foto/.test(deJavi.html), 'sin foto, la ficha lleva la inicial');
     const tok = {};
     correos.forEach((c) => { tok[NOMBRES[Number(c.para[1])]] = /#t=([\w.]+)/.exec(c.html)[1]; });
     const est0 = await api('estado', { token: tok['Lucía'] });
