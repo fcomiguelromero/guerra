@@ -1011,6 +1011,35 @@ prueba('enlaces: reenviar, liberar una carta y correos que fallan', () => {
   w.falla('enlace', () => w.do('estado', { token: g.tok['Carmen'] }));
 });
 
+prueba('carta cambiada: se ve desde qué móvil y se libera borrando sus votos', () => {
+  const w = mundo(15);
+  const plan = { gente: NOMBRES.slice(0, 4).map((n, i) => ({ nombre: n, correo: 'c' + i + '@ejemplo.test', mando: i === 0 })) };
+  const id = crearGuerra(w, { plan });
+  const g = declarar(w, id);
+  const [, luis, alberto] = NOMBRES;
+  const general = w.mando('plan', { guerra: id }).mando.general;
+  // Luis toca por error la carta de Alberto en el enlace general y vota con ella; luego entra con la suya desde el mismo móvil.
+  const r = w.do('reclamar', { g: general, id: g.id[alberto], disp: 'movil-de-luis' });
+  const deAlberto = w.do('estado', { token: r.token }).batallas.filter((b) => b.mia);
+  deAlberto.forEach((b) => w.do('votar', { token: r.token, batalla: b.id, elegido: b.a, disp: 'movil-de-luis' }));
+  const suya = w.do('estado', { token: g.tok[luis] }).batallas.filter((b) => b.mia)[0];
+  w.do('votar', { token: g.tok[luis], batalla: suya.id, elegido: suya.a, disp: 'movil-de-luis' });
+  const panel = w.mando('plan', { guerra: id }).mando.correos, cA = panel.find((c) => c.id === g.id[alberto]);
+  assert.deepStrictEqual(cA.movilesCon, [g.id[luis]], 'la carta de Alberto comparte móvil con Luis');
+  assert.strictEqual(cA.entrada.via, 'general');
+  assert.strictEqual(panel.find((c) => c.id === g.id[luis]).entrada.via, 'correo');
+  // El alto mando libera la carta de Alberto y borra sus votos: el enlace viejo deja de valer y Alberto empieza de cero.
+  const res = w.mando('liberarCarta', { guerra: id, id: g.id[alberto], borrarVotos: true });
+  assert.strictEqual(res.borrados, deAlberto.length);
+  w.falla('enlace', () => w.do('estado', { token: r.token }));
+  const nuevo = w.mando('cuartel', {}).guerras.find((x) => x.id === id);
+  const enlaces = w.mando('plan', { guerra: id }).mando.correos.find((c) => c.id === g.id[alberto]);
+  assert.deepStrictEqual(enlaces.movilesCon, [], 'tras liberarla, ya no comparte móvil');
+  assert.ok(nuevo, 'la guerra sigue ahí');
+  // Los votos de Luis con su propia carta siguen intactos.
+  assert.ok(w.do('estado', { token: g.tok[luis] }).batallas.find((b) => b.id === suya.id).voto);
+});
+
 prueba('género: el motor y la app adivinan igual, y las frases cambian con él o ella', () => {
   const fuente = fs.readFileSync(path.join(__dirname, '..', 'app', 'genero.js'), 'utf8').replace(/^export /gm, '');
   const app = new Function(fuente + '; return { adivinarSexo, sexoDe, tituloPremio, medallaPremio };')();

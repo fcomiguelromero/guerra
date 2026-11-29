@@ -132,12 +132,37 @@ const quieto = async (p) => { await p.waitForLoadState('networkidle'); await p.w
     if (fotos.length) await jm.waitForSelector('.cara-amor', { timeout: 20000 }).catch(() => {});
     await jm.waitForTimeout(1600);
     await foto(jm, '05b-batalla-movil');
+    // Rosa coge por error la carta de Elena en el enlace general (desde su móvil) y vota con ella.
+    const gid = tok['Elena'].split('.')[0], cid = est0.gente.find((x) => x.nombre === 'Elena').id;
+    await api('liberarCarta', { mando: 'mando-local', guerra: gid, id: cid });
+    const general = (await api('plan', { mando: 'mando-local', guerra: gid })).mando.general;
+    tok['Elena'] = (await api('reclamar', { g: general, id: cid, disp: 'movil-de-rosa' })).token;
     // Todos votan; Lucía se vota a sí misma contra Pablo y Rosa le da la porra cruzada a Elena.
     let k = 0;
     for (const n of NOMBRES) {
       const s = await api('estado', { token: tok[n] });
-      for (const b of s.batallas.filter((x) => x.mia)) await api('votar', { token: tok[n], batalla: b.id, elegido: k++ % 3 ? b.a : b.b });
+      const disp = n === 'Rosa' || n === 'Elena' ? 'movil-de-rosa' : undefined;
+      // Con la carta de Elena, Rosa sólo llega a votar una batalla: la guerra sigue abierta.
+      for (const b of s.batallas.filter((x) => x.mia).slice(0, n === 'Elena' ? 1 : 99)) await api('votar', { token: tok[n], batalla: b.id, elegido: k++ % 3 ? b.a : b.b, disp });
     }
+    // El cuartel general lo avisa y deja liberar la carta borrando sus votos; Elena vuelve a votar.
+    await m.goto(BASE + '#mando=mando-local'); await quieto(m);
+    await m.evaluate((g) => { location.hash = '#/cuartel'; }, gid); await quieto(m);
+    if (!(await m.locator('.carta-enlace').count())) { await m.locator('[data-a="abrir"][data-v="' + gid + '"]').first().click().catch(() => {}); await quieto(m); }
+    await m.waitForSelector('.carta-enlace');
+    const alerta = await m.locator('.caja.rosa', { hasText: 'Posible carta cambiada' }).innerText();
+    assert.ok(/elena/i.test(alerta) && /rosa/i.test(alerta), 'avisa de que la carta de Elena se usó desde el móvil de Rosa: ' + alerta);
+    await m.locator('.caja.rosa', { hasText: 'Posible carta cambiada' }).scrollIntoViewIfNeeded();
+    await foto(m, '06a-carta-cambiada', true);
+    const boton = m.locator('[data-a="liberarBorrar"][data-v="' + cid + '"]');
+    await boton.click(); await boton.click();
+    await m.getByText(/1 voto borrado/).first().waitFor();
+    await api('reenviarOrden', { mando: 'mando-local', guerra: gid, id: cid });
+    const orden = (await api('_prueba', {})).correos.filter((c) => c.para === 'c2@ejemplo.test').pop();
+    tok['Elena'] = /#t=([\w.]+)/.exec(orden.html)[1];
+    const sE = await api('estado', { token: tok['Elena'] });
+    assert.ok(sE.batallas.filter((x) => x.mia).every((b) => !b.voto), 'la carta de Elena empieza de cero');
+    for (const b of sE.batallas.filter((x) => x.mia)) await api('votar', { token: tok['Elena'], batalla: b.id, elegido: b.a });
     const vivos = (await api('estado', { token: tok['Rosa'] })).gente.filter((g) => g.combate).map((g) => g.id);
     const r = await pagina(nav, 390, 844, '#t=' + tok['Rosa']);
     await r.evaluate(() => { location.hash = '#/porra'; }); await quieto(r);

@@ -910,6 +910,16 @@ function crearMotor(env) {
     }
     return ctx;
   }
+  // Qué móviles han usado cada carta (un número al azar que guarda cada navegador; no identifica a nadie por sí solo).
+  // Sirve para detectar que alguien cogió la carta de otro: la misma carta y otra desde el mismo móvil.
+  function apuntarDispositivo(g, disp, t, via) {
+    if (!g) return;
+    if (!g.entrada) g.entrada = { via: via, ts: t };
+    disp = String(disp || '').replace(/[^\w-]/g, '').slice(0, 24);
+    if (!disp) return;
+    var l = g.dispositivos || (g.dispositivos = []), y = l.filter(function (x) { return x.d === disp; })[0];
+    if (y) y.ultima = t; else { l.push({ d: disp, primera: t, ultima: t }); if (l.length > 6) l.shift(); }
+  }
   function definir(nombre, opciones, hacer) { ACC[nombre] = { escribe: !!opciones.escribe, quien: opciones.quien, hacer: hacer }; }
 
   function atender(p) {
@@ -923,6 +933,7 @@ function crearMotor(env) {
       if (def.quien === 'general') exigir(ctx.doc && (p.g || ctx.yo || ctx.esMando), 'enlace', 'Este enlace no vale.');
       if (def.escribe && ctx.doc) madurar(ctx.doc, ctx.ahora);
       var res = def.hacer(ctx, p);
+      if (def.escribe && ctx.doc && ctx.yo && !ctx.esMando) apuntarDispositivo(ctx.yo, p.disp, ctx.ahora, 'correo');
       if (def.escribe && ctx.doc && !ctx.sinGuardar) guardar(ctx.doc);
       return res;
     }
@@ -1293,7 +1304,11 @@ function crearMotor(env) {
       emitidas: (doc.pullas || []).filter(function (p) { return p.estado === 'emitida'; }).length,
       proximaDiana: doc.fase === 'abierta' && d.activa ? (d.ultimo || doc.declarada) + d.cadaDias * DIA : null,
       correos: doc.gente.filter(function (g) { return g.vota; }).map(function (g) {
-        return { id: g.id, correo: g.correo || '', enviado: g.correoEnviado || null, error: g.correoError || null, reclamada: g.reclamada || null };
+        var mios = (g.dispositivos || []).map(function (x) { return x.d; });
+        var con = doc.gente.filter(function (o) { return o.id !== g.id && o.vota && (o.dispositivos || []).some(function (x) { return mios.indexOf(x.d) >= 0; }); })
+          .map(function (o) { return o.id; });
+        return { id: g.id, correo: g.correo || '', enviado: g.correoEnviado || null, error: g.correoError || null, reclamada: g.reclamada || null,
+          entrada: g.entrada || null, movilesCon: con };
       }),
       voluntarios: (doc.llamamiento && doc.llamamiento.voluntarios) || [],
       fuera: doc.fuera || [],
@@ -1373,7 +1388,7 @@ function crearMotor(env) {
       env.candado(function () {
         var c2 = contexto(p, true);
         madurar(c2.doc, c2.ahora);
-        if (c2.yo && !c2.yo.reclamada) c2.yo.reclamada = c2.ahora;
+        if (c2.yo && !c2.yo.reclamada) { c2.yo.reclamada = c2.ahora; if (!c2.esMando) apuntarDispositivo(c2.yo, p.disp, c2.ahora, 'correo'); }
         guardar(c2.doc);
         ctx.doc = c2.doc; ctx.yo = c2.yo;
       });
@@ -1982,9 +1997,17 @@ function crearMotor(env) {
     var doc = ctx.doc, g = doc.gente.filter(function (x) { return x.id === p.id; })[0];
     exigir(g && g.vota && g.token, 'noexiste', 'Esa carta no tiene enlace.');
     g.token = doc.id + '.' + env.id(20);
-    g.reclamada = null;
-    anotar(doc, 'mando', 'liberar', g.nombre);
-    return {};
+    g.reclamada = null; g.entrada = null; g.dispositivos = [];
+    var borrados = 0;
+    if (p.borrarVotos) {
+      exigir(doc.fase === 'abierta', 'fase', 'Los votos sólo se pueden borrar mientras la guerra está abierta.');
+      Object.keys(doc.votos).forEach(function (b) { if (doc.votos[b][g.id]) { delete doc.votos[b][g.id]; borrados++; } });
+      if (doc.porras) delete doc.porras[g.id];
+      if (doc.apuestas) delete doc.apuestas[g.id];
+      if (doc.espias) delete doc.espias[g.id];
+    }
+    anotar(doc, 'mando', 'liberar', g.nombre + (p.borrarVotos ? ' (y ' + borrados + ' votos borrados)' : ''));
+    return { borrados: borrados };
   });
 
   // «Identifícate, soldado»: con el enlace general, la primera persona que toca una carta libre se la queda.
@@ -1994,6 +2017,8 @@ function crearMotor(env) {
     exigir(g && g.vota && g.token, 'noexiste', 'Esa carta no vota en esta guerra.');
     exigir(!g.reclamada, 'ocupada', 'Esa carta ya tiene dueño en otro móvil. Entra con el enlace de tu orden de movilización.');
     g.reclamada = ctx.ahora;
+    g.entrada = { via: 'general', ts: ctx.ahora };
+    apuntarDispositivo(g, p.disp, ctx.ahora, 'general');
     anotar(doc, g.nombre, 'reclamar', 'enlace general');
     return { token: g.token };
   });

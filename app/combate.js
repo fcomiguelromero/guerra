@@ -1,18 +1,18 @@
 // Pantallas del combatiente: batallas, alto el fuego, desfile, parte final, porra, ordenanzas y Radio Macuto.
-import { botonCartel } from './carteles.js?v=56';
-import { botonesCalendario } from './calendario.js?v=56';
-import { botonAlbum } from './album.js?v=56';
-import { icono, ILU, piezas } from './dibujos.js?v=56';
-import { escena } from './monigotes.js?v=56';
-import { campoBatalla, campoDescanso } from './fondo-batalla.js?v=56';
-import { enfadar, enamorar, corazonesFlotando } from './caras.js?v=56';
-import { fechaParte, garabato, clip, selloRedondo, portada } from './expediente.js?v=56';
-import { gen, tituloPremio } from './genero.js?v=56';
-import { tarjetaInstalar } from './instalar.js?v=56';
-import { frente, filaRezagados, confeti, mapaCampana, carrera, graficoPosiciones } from './graficos.js?v=56';
-import { nombreRonda, preferencia, tinte, silueta } from './base.js?v=56';
+import { botonCartel } from './carteles.js?v=57';
+import { botonesCalendario } from './calendario.js?v=57';
+import { botonAlbum } from './album.js?v=57';
+import { icono, ILU, piezas } from './dibujos.js?v=57';
+import { escena } from './monigotes.js?v=57';
+import { campoBatalla, campoDescanso } from './fondo-batalla.js?v=57';
+import { enfadar, enamorar, corazonesFlotando } from './caras.js?v=57';
+import { fechaParte, garabato, clip, selloRedondo, portada } from './expediente.js?v=57';
+import { gen, tituloPremio } from './genero.js?v=57';
+import { tarjetaInstalar } from './instalar.js?v=57';
+import { frente, filaRezagados, confeti, mapaCampana, carrera, graficoPosiciones } from './graficos.js?v=57';
+import { nombreRonda, preferencia, tinte, silueta } from './base.js?v=57';
 import { S, tras, llamar, encolar, refrescar, ahoraServidor, esc, tituloGuerra, plural, signo, ordinal, enumerar, porId, hace, duracion,
-  ico, carta, avatar, nombreDe, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar } from './base.js?v=56';
+  ico, carta, avatar, nombreDe, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar } from './base.js?v=57';
 
 const GRACIA = 10000;
 const gente = () => porId(S.est.gente);

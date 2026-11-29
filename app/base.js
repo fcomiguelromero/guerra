@@ -1,6 +1,6 @@
 // Cimientos de las pantallas: conexión con el motor, memoria local, piezas comunes y pintado.
-import { ICONOS as FAMILIA } from './dibujos.js?v=56';
-import { API } from './config.js?v=56';
+import { ICONOS as FAMILIA } from './dibujos.js?v=57';
+import { API } from './config.js?v=57';
 
 const mem = {
   leer(k, d) { try { const v = localStorage.getItem('gn.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -22,8 +22,14 @@ export const preferencia = { leer: (k, d) => mem.leer('pref.' + k, d), poner: (k
 
 // ---------------------------------------------------------------- conexión
 
+// Un número al azar por navegador, para saber si dos cartas se usan desde el mismo móvil (no identifica a nadie).
+function dispositivo() {
+  let d = mem.leer('dispositivo', null);
+  if (!d) { d = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); mem.poner('dispositivo', d); }
+  return d;
+}
 function credenciales() {
-  const c = {};
+  const c = { disp: dispositivo() };
   if (S.mando) c.mando = S.mando;
   const t = S.guerra && S.sesiones[S.guerra];
   if (t) c.token = t;

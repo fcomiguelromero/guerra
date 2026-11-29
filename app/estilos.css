@@ -772,3 +772,7 @@ ul, ol { padding: 0; list-style: none; }
 .instalar { gap: 10px; border-color: rgba(94,240,208,.4); }
 .pasos-instalar { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: var(--txt3); }
 .pasos-instalar svg { vertical-align: -3px; }
+
+/* ================================================================ cartas, una a una (cuartel general) */
+.carta-enlace { padding: 8px 0; border-top: 1px solid #2a2648; }
+.btn.peligro-linea { border-color: rgba(255,106,213,.6); color: var(--rosa); }

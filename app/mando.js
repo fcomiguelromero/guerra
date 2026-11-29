@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=56';
-import { escena } from './monigotes.js?v=56';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=56';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=56';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=56';
-import { recortarFoto } from './recorte.js?v=56';
-import { icono, ILU } from './dibujos.js?v=56';
-import { frente, filaRezagados } from './graficos.js?v=56';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=57';
+import { escena } from './monigotes.js?v=57';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=57';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=57';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=57';
+import { recortarFoto } from './recorte.js?v=57';
+import { icono, ILU } from './dibujos.js?v=57';
+import { frente, filaRezagados } from './graficos.js?v=57';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -724,6 +724,16 @@ registrar('/cuartel', () => {
   const G = porId(e.gente), m = e.mando, pr = e.progreso || { emitidos: 0, total: 0, rezagados: [] }, fase = e.guerra.fase, abierta = fase === 'abierta';
   const pct = (a, b) => (b ? Math.round(100 * a / b) : 0);
   const general = enlaceApp() + '#g=' + m.general;
+  // Cartas que comparten móvil: «la carta de Alberto se ha usado desde el mismo móvil que Luis». Cada par, una vez.
+  const vistosPar = new Set(), sospechas = [];
+  m.correos.forEach((c) => (c.movilesCon || []).forEach((o) => {
+    const k = [c.id, o].sort().join(':');
+    if (vistosPar.has(k) || !G[o]) return; vistosPar.add(k);
+    const a = m.correos.find((x) => x.id === o), viaA = c.entrada && c.entrada.via, viaB = a && a.entrada && a.entrada.via;
+    // Si una de las dos se cogió por el enlace general, ésa es la sospechosa.
+    const [tomada, quien] = viaA === 'general' && viaB !== 'general' ? [c.id, o] : viaB === 'general' && viaA !== 'general' ? [o, c.id] : [c.id, o];
+    sospechas.push(`La carta de <strong>${esc(G[tomada].nombre)}</strong> se ha usado desde el mismo móvil que la de <strong>${esc(G[quien].nombre)}</strong>.`);
+  }));
   const errores = m.correos.filter((c) => c.error || !c.correo);
   return marco(`${volver('/guerras', 'Tus guerras')}${cab(tituloGuerra(e.guerra), 'Cuartel general')}
     <section class="caja ${abierta ? '' : 'teal'}"><div class="fila entre"><h2 class="h2">${abierta ? 'Conflicto en curso' : NOMBRE_FASE[fase]}</h2><span class="peq t2">Abierta el ${fecha(e.guerra.declarada)}</span></div>
@@ -754,9 +764,16 @@ registrar('/cuartel', () => {
       <p class="med t2">Enlace general: quien lo abra elige su carta. Sirve para quien no encuentre su correo.</p>
       <div class="fila" style="flex-wrap:wrap"><a class="btn medio linea crece" target="_blank" rel="noopener" href="${wasap(`${e.guerra.nombre}: entra, toca tu carta y a votar. ${general}`)}">${ico('wasap')}Enviar por WhatsApp</a><button class="btn linea medio" data-a="copiar" data-v="${esc(general)}">${ico('copiar')}Copiar</button></div>
       ${errores.length ? `<p class="med rosa">Sin orden de movilización: ${esc(enumerar(errores.map((c) => G[c.id].nombre + (c.correo ? ' (correo rechazado)' : ' (sin correo)'))))}.</p>` : ''}
-      <details><summary class="med teal" style="cursor:pointer">Cartas, una a una</summary><ul class="col" style="margin-top:8px">${m.correos.map((c) => `<li class="fila entre" style="flex-wrap:wrap"><span class="med"><strong>${esc(G[c.id].nombre)}</strong> <span class="t2">· ${c.enviado ? 'orden enviada el ' + new Date(c.enviado).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : c.correo ? 'orden sin enviar' : 'sin correo'} · ${c.reclamada ? 'en su puesto' : 'sin entrar'}</span></span>
-        <span class="fila">${abierta && c.correo ? `<button class="btn chico linea" data-a="reenviar" data-v="${c.id}">Reenviar orden</button>` : ''}<button class="btn chico linea" data-a="liberar" data-v="${c.id}">Enlace nuevo</button></span></li>`).join('')}</ul>
-        <p class="peq t2">«Enlace nuevo» invalida el enlace anterior de esa carta: úsalo si alguien entró con la carta de otro.</p></details></section>
+      ${sospechas.length ? `<div class="caja rosa" style="gap:6px"><strong>${ico('alerta', 18)} Posible carta cambiada</strong>${sospechas.map((t) => `<p class="med" style="margin:0">${t}</p>`).join('')}
+        <p class="peq t2" style="margin:0">Puede ser un error al tocar la carta en el enlace general… o que compartan móvil (una pareja, por ejemplo). Si es un error, abajo tienes «Enlace nuevo».</p></div>` : ''}
+      <details ${sospechas.length ? 'open' : ''}><summary class="med teal" style="cursor:pointer">Cartas, una a una</summary><ul class="col" style="margin-top:8px">${m.correos.map((c) => {
+        const ent = c.entrada ? `entró ${c.entrada.via === 'general' ? 'por el enlace general' : 'por su enlace'} ${hace(c.entrada.ts).toLowerCase()}` : c.reclamada ? 'entró por el enlace general' : 'aún sin votar ni entrar';
+        const otros = (c.movilesCon || []).map((id) => G[id] && G[id].nombre).filter(Boolean);
+        return `<li class="col carta-enlace" style="gap:6px"><span class="med"><strong>${esc(G[c.id].nombre)}</strong> <span class="t2">· ${c.enviado ? 'orden enviada el ' + new Date(c.enviado).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : c.correo ? 'orden sin enviar' : 'sin correo'} · ${ent}</span>
+          ${otros.length ? `<br><span class="rosa">${ico('alerta', 14)} Usada desde el mismo móvil que ${esc(enumerar(otros))}</span>` : ''}</span>
+        <span class="fila" style="flex-wrap:wrap;gap:6px">${abierta && c.correo ? `<button class="btn chico linea" data-a="reenviar" data-v="${c.id}">Reenviar orden</button>` : ''}<button class="btn chico linea" data-a="liberar" data-v="${c.id}">Enlace nuevo</button>${abierta ? `<button class="btn chico linea peligro-linea" data-a="liberarBorrar" data-v="${c.id}">Enlace nuevo y borrar sus votos</button>` : ''}</span></li>`;
+      }).join('')}</ul>
+        <p class="peq t2">«Enlace nuevo» invalida el enlace anterior de esa carta: úsalo si alguien entró con la carta de otro. «Enlace nuevo y borrar sus votos» además borra, sin enseñarlos, los votos, la porra, las apuestas y el espía hechos con esa carta, para que su dueño empiece de cero.</p></details></section>
     <div class="col">
       ${abierta && pr.rezagados.length && e.guerra.formato !== 'torneo' ? '<button class="btn peligro" data-a="ir" data-v="/armisticio">Firmar el armisticio</button>' : ''}
       <button class="btn ${abierta ? 'linea' : ''}" data-a="ir" data-v="/informe" ${abierta ? 'disabled' : ''}>Informe clasificado${e.guerra.extras.desfile ? ' y desfile' : ''}</button>
@@ -782,6 +799,16 @@ accion('moderar', async (v) => {
 });
 accion('tocarDiana', async () => { const r = await llamar('tocarDiana'); await refrescar(true); aviso(`Diana tocada: ${plural(r.enviados, 'correo', 'correos')}.`, true); });
 accion('reenviar', async (id) => { await llamar('reenviarOrden', { id }); aviso('Orden de movilización reenviada.', true); });
+accion('liberarBorrar', async (id) => {
+  const G = porId(S.est.gente), n = G[id] ? G[id].nombre : '';
+  if (S.ui.confirmaBorrar !== id) { S.ui.confirmaBorrar = id; aviso(`Se borrarán los votos hechos con la carta de ${n} y su enlace dejará de valer. Pulsa otra vez para confirmarlo.`); return; }
+  S.ui.confirmaBorrar = null;
+  const r = await llamar('liberarCarta', { id, borrarVotos: true });
+  const lista = (await llamar('cuartel', {}, 1)).guerras, g = lista.find((x) => x.id === S.guerra);
+  if (g && g.token) { S.sesiones[S.guerra] = g.token; recordar(); }
+  await refrescar(true);
+  aviso(`Carta de ${n} liberada y ${plural(r.borrados, 'voto borrado', 'votos borrados')}. Pásale su enlace para que vote de nuevo.`, true);
+});
 accion('liberar', async (id) => {
   if (S.ui.confirmaLiberar !== id) { S.ui.confirmaLiberar = id; aviso('Su enlace actual dejará de valer. Pulsa otra vez para confirmarlo.'); return; }
   S.ui.confirmaLiberar = null;
