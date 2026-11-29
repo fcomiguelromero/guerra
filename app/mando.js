@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=57';
-import { escena } from './monigotes.js?v=57';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=57';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=57';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=57';
-import { recortarFoto } from './recorte.js?v=57';
-import { icono, ILU } from './dibujos.js?v=57';
-import { frente, filaRezagados } from './graficos.js?v=57';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=58';
+import { escena } from './monigotes.js?v=58';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=58';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=58';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=58';
+import { recortarFoto } from './recorte.js?v=58';
+import { icono, ILU } from './dibujos.js?v=58';
+import { frente, filaRezagados } from './graficos.js?v=58';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -764,7 +764,7 @@ registrar('/cuartel', () => {
       <p class="med t2">Enlace general: quien lo abra elige su carta. Sirve para quien no encuentre su correo.</p>
       <div class="fila" style="flex-wrap:wrap"><a class="btn medio linea crece" target="_blank" rel="noopener" href="${wasap(`${e.guerra.nombre}: entra, toca tu carta y a votar. ${general}`)}">${ico('wasap')}Enviar por WhatsApp</a><button class="btn linea medio" data-a="copiar" data-v="${esc(general)}">${ico('copiar')}Copiar</button></div>
       ${errores.length ? `<p class="med rosa">Sin orden de movilización: ${esc(enumerar(errores.map((c) => G[c.id].nombre + (c.correo ? ' (correo rechazado)' : ' (sin correo)'))))}.</p>` : ''}
-      ${sospechas.length ? `<div class="caja rosa" style="gap:6px"><strong>${ico('alerta', 18)} Posible carta cambiada</strong>${sospechas.map((t) => `<p class="med" style="margin:0">${t}</p>`).join('')}
+      ${sospechas.length ? `<div class="caja rosa aviso-cambiada" style="gap:6px"><strong>${ico('alerta', 18)} Posible carta cambiada</strong>${sospechas.map((t) => `<p class="med" style="margin:0">${t}</p>`).join('')}
         <p class="peq t2" style="margin:0">Puede ser un error al tocar la carta en el enlace general… o que compartan móvil (una pareja, por ejemplo). Si es un error, abajo tienes «Enlace nuevo».</p></div>` : ''}
       <details ${sospechas.length ? 'open' : ''}><summary class="med teal" style="cursor:pointer">Cartas, una a una</summary><ul class="col" style="margin-top:8px">${m.correos.map((c) => {
         const ent = c.entrada ? `entró ${c.entrada.via === 'general' ? 'por el enlace general' : 'por su enlace'} ${hace(c.entrada.ts).toLowerCase()}` : c.reclamada ? 'entró por el enlace general' : 'aún sin votar ni entrar';

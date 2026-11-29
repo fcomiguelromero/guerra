@@ -776,3 +776,5 @@ ul, ol { padding: 0; list-style: none; }
 /* ================================================================ cartas, una a una (cuartel general) */
 .carta-enlace { padding: 8px 0; border-top: 1px solid #2a2648; }
 .btn.peligro-linea { border-color: rgba(255,106,213,.6); color: var(--rosa); }
+.aviso-cambiada { border-color: var(--rosa); background: linear-gradient(135deg, rgba(255,106,213,.16), rgba(22,19,43,.92) 70%); }
+.aviso-cambiada strong:first-child { color: var(--rosa); }
