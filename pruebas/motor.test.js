@@ -1040,6 +1040,32 @@ prueba('carta cambiada: se ve desde qué móvil y se libera borrando sus votos',
   assert.ok(w.do('estado', { token: g.tok[luis] }).batallas.find((b) => b.id === suya.id).voto);
 });
 
+prueba('refuerzos: alguien se incorpora con la guerra empezada, combate contra todos y la guerra acaba bien', () => {
+  const w = mundo(16);
+  const plan = { gente: NOMBRES.slice(0, 5).map((n, i) => ({ nombre: n, correo: 'c' + i + '@ejemplo.test', mando: i === 0 })) };
+  const id = crearGuerra(w, { plan });
+  const g = declarar(w, id);
+  const antes = w.doc(id).batallas.length, ofs = Math.max(...w.doc(id).batallas.map((b) => b.of));
+  votarTodo(w, g, NOMBRES[1]);
+  w.falla('gente', () => w.mando('incorporar', { guerra: id, nombre: NOMBRES[2] }));
+  const r = w.mando('incorporar', { guerra: id, nombre: 'Zoe', correo: 'zoe@ejemplo.test', sexo: 'm' });
+  const doc = w.doc(id), zoe = doc.gente.find((x) => x.nombre === 'Zoe');
+  assert.strictEqual(r.batallas, 5, 'una batalla contra cada uno de los 5');
+  assert.strictEqual(doc.batallas.length, antes + 5);
+  assert.ok(doc.batallas.every((b) => b.of >= 1 && b.of <= ofs), 'no se inventan ofensivas');
+  // Con 5 combatientes cada uno descansa una ofensiva: Zoe combate contra cada uno justo en su descanso.
+  const porOf = {}; doc.batallas.forEach((b) => { [b.a, b.b].forEach((x) => { porOf[x + ':' + b.of] = (porOf[x + ':' + b.of] || 0) + 1; }); });
+  assert.ok(Object.values(porOf).every((n) => n === 1), 'nadie combate dos veces en la misma ofensiva');
+  assert.ok(w.correos.some((m) => m.para === 'zoe@ejemplo.test'), 'Zoe recibe su orden de movilización');
+  const est = w.do('estado', { token: zoe.token });
+  assert.strictEqual(est.batallas.filter((b) => b.mia).length, antes, 'Zoe vota todas las batallas en las que no está');
+  // Quien ya había votado todo tiene ahora las nuevas pendientes; al votar todos, la guerra termina.
+  const g2 = Object.assign({}, g, { tok: Object.assign({}, g.tok, { Zoe: zoe.token }) });
+  ['Zoe'].concat(NOMBRES.slice(0, 5)).forEach((n) => votarTodo(w, g2, n));
+  w.pasa(60000);
+  assert.strictEqual(w.do('estado', { token: zoe.token }).guerra.fase, 'terminada');
+});
+
 prueba('género: el motor y la app adivinan igual, y las frases cambian con él o ella', () => {
   const fuente = fs.readFileSync(path.join(__dirname, '..', 'app', 'genero.js'), 'utf8').replace(/^export /gm, '');
   const app = new Function(fuente + '; return { adivinarSexo, sexoDe, tituloPremio, medallaPremio };')();

@@ -163,6 +163,20 @@ const quieto = async (p) => { await p.waitForLoadState('networkidle'); await p.w
     const sE = await api('estado', { token: tok['Elena'] });
     assert.ok(sE.batallas.filter((x) => x.mia).every((b) => !b.voto), 'la carta de Elena empieza de cero');
     for (const b of sE.batallas.filter((x) => x.mia)) await api('votar', { token: tok['Elena'], batalla: b.id, elegido: b.a });
+    // Refuerzos: con la guerra empezada se incorpora alguien nuevo desde el cuartel general.
+    await m.reload(); await quieto(m);
+    await m.locator('[data-a="abrirRefuerzo"]').click(); await m.waitForSelector('#rf-nombre');
+    await m.fill('#rf-nombre', 'Irene'); await m.fill('#rf-correo', 'irene@ejemplo.test');
+    await foto(m, '06b-refuerzos', true);
+    await m.locator('[data-a="incorporar"]').click();
+    await m.getByText(/Irene se incorpora a la guerra con \d+ batallas/).first().waitFor();
+    const ordenIrene = (await api('_prueba', {})).correos.filter((c) => c.para === 'irene@ejemplo.test').pop();
+    assert.ok(ordenIrene, 'Irene recibe su orden de movilización');
+    tok['Irene'] = /#t=([\w.]+)/.exec(ordenIrene.html)[1];
+    for (const n of Object.keys(tok)) {
+      const sn = await api('estado', { token: tok[n] });
+      for (const b of sn.batallas.filter((x) => x.mia && !x.voto)) await api('votar', { token: tok[n], batalla: b.id, elegido: b.b });
+    }
     const vivos = (await api('estado', { token: tok['Rosa'] })).gente.filter((g) => g.combate).map((g) => g.id);
     const r = await pagina(nav, 390, 844, '#t=' + tok['Rosa']);
     await r.evaluate(() => { location.hash = '#/porra'; }); await quieto(r);

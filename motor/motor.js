@@ -1807,6 +1807,49 @@ function crearMotor(env) {
     return {};
   });
 
+  // Refuerzos: incorporar a alguien con la guerra ya empezada (sólo en liga). Combate contra todos los que siguen
+  // en pie: cada batalla nueva va a la ofensiva en la que su rival descansa o, si no hay, a la que menos le cargue,
+  // mejor las que aún no se han abierto. Recibe su orden de movilización y vota todas las batallas en las que no está.
+  definir('incorporar', { escribe: true, quien: 'mando' }, function (ctx, p) {
+    var doc = ctx.doc, t = ctx.ahora;
+    exigir(doc.fase === 'abierta', 'fase', 'Sólo se puede incorporar a alguien mientras la guerra está abierta.');
+    exigir(!esTorneo(doc), 'formato', 'En formato torneo no se puede incorporar a nadie con el cuadro ya hecho.');
+    var nombre = txt(p.nombre, 40), correo = txt(p.correo, 120).toLowerCase();
+    exigir(nombre, 'nombre', 'Falta el nombre.');
+    exigir(!correo || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo), 'correo', 'Ese correo no parece válido.');
+    exigir(!doc.gente.some(function (g) { return norm(g.nombre) === norm(nombre); }), 'gente', 'Ya hay una carta con el nombre «' + nombre + '».');
+    var combate = doc.modo !== 'cosas' && p.combate !== false;
+    var g = { id: 'c' + doc.sig++, nombre: nombre, correo: correo, frase: txt(p.frase, 80), foto: p.foto ? txt(p.foto, 40) : null,
+      alistado: true, reclamada: null, estado: 'activo', fin: null, combate: combate, vota: true, mando: false, incorporado: t };
+    if (p.sexo === 'h' || p.sexo === 'm') g.sexo = p.sexo;
+    doc.gente.push(g);
+    ligarPersonas(doc);
+    g.grado = g.persona ? Math.min(guerrasTerminadas(g.persona, cronicas()), GRADOS.length - 1) : 0;
+    g.token = doc.id + '.' + env.id(20);
+    doc.orden = (doc.orden || []).concat([g.id]);
+    var nuevas = 0;
+    if (combate) {
+      var total = totalOfensivas(doc), ab = abiertas(doc, t), sig = doc.batallas.reduce(function (m, b) { return Math.max(m, b.id); }, 0) + 1;
+      var carga = {}; for (var k = 1; k <= total; k++) carga[k] = 0;
+      var rivales = barajar(contendientes(doc).filter(function (c) { return c.id !== g.id; }), env.azar);
+      rivales.forEach(function (r) {
+        var ocupadas = {};
+        doc.batallas.forEach(function (b) { if (b.a === r.id || b.b === r.id) ocupadas[b.of] = true; });
+        var libres = Object.keys(carga).map(Number).filter(function (k) { return !ocupadas[k] && carga[k] === 0; });
+        var of = libres.length ? libres[libres.length - 1] : Object.keys(carga).map(Number).sort(function (x, y) {
+          return (carga[x] - carga[y]) || ((y > ab) - (x > ab)) || (y - x);
+        })[0];
+        carga[of]++;
+        doc.batallas.push(env.azar() < 0.5 ? { id: sig++, of: of, a: g.id, b: r.id } : { id: sig++, of: of, a: r.id, b: g.id });
+        nuevas++;
+      });
+    }
+    guardar(doc);
+    anotar(doc, 'mando', 'incorporar', nombre + ' (' + nuevas + ' batallas nuevas)');
+    var enviada = enviarOrden(doc, g, t);
+    return { id: g.id, batallas: nuevas, enviada: enviada, sinCorreo: !correo };
+  });
+
   definir('declarar', { escribe: true, quien: 'mando' }, function (ctx, p) {
     var doc = ctx.doc, t = ctx.ahora;
     p = p || {};

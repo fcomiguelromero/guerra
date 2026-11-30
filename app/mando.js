@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=58';
-import { escena } from './monigotes.js?v=58';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=58';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=58';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=58';
-import { recortarFoto } from './recorte.js?v=58';
-import { icono, ILU } from './dibujos.js?v=58';
-import { frente, filaRezagados } from './graficos.js?v=58';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=59';
+import { escena } from './monigotes.js?v=59';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=59';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=59';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=59';
+import { recortarFoto } from './recorte.js?v=59';
+import { icono, ILU } from './dibujos.js?v=59';
+import { frente, filaRezagados } from './graficos.js?v=59';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -760,6 +760,9 @@ registrar('/cuartel', () => {
         : '<p class="med t2">Ya ha votado todo el mundo. La guerra se cierra sola en unos segundos.</p>'}</section>` : ''}
     ${abierta ? `<section class="caja"><h2 class="h2">Cartel de la guerra</h2><p class="med t2">Para el grupo de WhatsApp: todos los combatientes, el nombre de la guerra y la pregunta.</p>${botonCartel('guerra', ico('wasap') + 'Compartir el cartel')}</section>` : ''}
     ${fase === 'publicada' && !(e.duelo && !e.duelo.cerrado) ? `<section class="caja oro"><h2 class="h2">La victoria</h2><div class="fila" style="flex-wrap:wrap">${botonCartel('podio', ico('wasap') + 'Cartel de la victoria', 'btn oro medio crece')}${botonCartel('diploma', 'Cruz al mérito', 'btn linea medio crece')}</div></section>` : ''}
+    ${abierta && !e.guerra.cuadro ? `<section class="caja"><h2 class="h2">Refuerzos</h2>
+      <p class="med t2">¿Se apunta alguien tarde? Incorpóralo a la guerra: ${e.guerra.modo === 'cosas' ? 'votará todas las batallas' : `combatirá contra los ${plural(e.gente.filter((x) => x.combate && x.estado !== 'expulsado').length, 'contendiente', 'contendientes')} que siguen en pie y votará todas las batallas en las que no esté`}. Le llega su orden de movilización.</p>
+      <button class="btn linea medio" data-a="abrirRefuerzo">${ico('mas')}Incorporar a un combatiente</button></section>${hojaRefuerzo(e)}` : ''}
     <section class="caja"><h2 class="h2">Enlaces y cartas</h2>
       <p class="med t2">Enlace general: quien lo abra elige su carta. Sirve para quien no encuentre su correo.</p>
       <div class="fila" style="flex-wrap:wrap"><a class="btn medio linea crece" target="_blank" rel="noopener" href="${wasap(`${e.guerra.nombre}: entra, toca tu carta y a votar. ${general}`)}">${ico('wasap')}Enviar por WhatsApp</a><button class="btn linea medio" data-a="copiar" data-v="${esc(general)}">${ico('copiar')}Copiar</button></div>
@@ -799,6 +802,52 @@ accion('moderar', async (v) => {
 });
 accion('tocarDiana', async () => { const r = await llamar('tocarDiana'); await refrescar(true); aviso(`Diana tocada: ${plural(r.enviados, 'correo', 'correos')}.`, true); });
 accion('reenviar', async (id) => { await llamar('reenviarOrden', { id }); aviso('Orden de movilización reenviada.', true); });
+// ---------------------------------------------------------------- refuerzos: alguien que se incorpora con la guerra empezada
+function hojaRefuerzo(e) {
+  const R = S.ui.refuerzo;
+  if (!R) return '';
+  const ya = (v) => e.gente.some((g) => (v.correo && g.correo && g.correo.toLowerCase() === v.correo.toLowerCase()) || g.nombre.trim().toLowerCase() === v.nombre.trim().toLowerCase());
+  const vets = (R.veteranos || []).filter((v) => !ya(v));
+  const s = R.sexo || adivinarSexo(R.nombre).s, nc = e.gente.filter((x) => x.combate && x.estado !== 'expulsado').length;
+  return `<div class="hoja-fondo" data-a="cerrarRefuerzo" aria-hidden="true"></div>
+    <section class="hoja" role="dialog" aria-modal="true" aria-label="Incorporar a un combatiente"><span class="hoja-asa" aria-hidden="true"></span>
+      <h2 class="h2">Refuerzos</h2>
+      ${vets.length ? `<div class="col g4"><span class="peq t2">Veteranos de otras guerras: tócalo para rellenar sus datos</span><div class="fila" style="flex-wrap:wrap;gap:6px">${vets.slice(0, 24).map((v) => `<button class="chip-vet ${R.vet === v.id ? 'sel' : ''}" data-a="usarVeterano" data-v="${esc(v.id)}">${esc(v.nombre)}</button>`).join('')}</div></div>` : R.veteranos ? '' : '<p class="peq t2">Buscando veteranos…</p>'}
+      <label class="campo"><span>Nombre</span><input class="entrada" id="rf-nombre" data-m="refuerzo.nombre" value="${esc(R.nombre || '')}" autocomplete="off"></label>
+      <label class="campo"><span>Correo (para su orden de movilización)</span><input class="entrada" id="rf-correo" type="email" data-m="refuerzo.correo" value="${esc(R.correo || '')}" autocomplete="off"></label>
+      <div class="campo-sexo"><span class="peq t2">Se le nombra como</span><div class="opciones" id="rf-sexo" role="group">${[['h', 'Él'], ['m', 'Ella']].map(([k, t]) => `<button data-a="refuerzoSexo" data-v="${k}" aria-pressed="${s === k}">${t}</button>`).join('')}</div></div>
+      <label class="campo"><span>Grito de guerra (opcional)</span><input class="entrada" id="rf-frase" data-m="refuerzo.frase" value="${esc(R.frase || '')}" autocomplete="off"></label>
+      <p class="peq t2" style="margin:0">${e.guerra.modo === 'cosas' ? 'Votará todas las batallas.' : `Tendrá ${plural(nc, 'batalla nueva', 'batallas nuevas')}, una contra cada contendiente, repartidas en las ofensivas; el resto también tendrá que votarlas.`} La foto se la puedes poner después en «Ajustes de la guerra».</p>
+      <div class="fila" style="gap:8px"><button class="btn linea medio" data-a="cerrarRefuerzo">Cancelar</button><button class="btn medio crece" data-a="incorporar">Incorporar a la guerra</button></div></section>`;
+}
+document.addEventListener('input', (ev) => {
+  const R = S.ui.refuerzo, caja = document.getElementById('rf-sexo');
+  if (ev.target.id !== 'rf-nombre' || !R || R.sexo || !caja) return;
+  const s = adivinarSexo(ev.target.value).s;
+  caja.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === s)));
+});
+accion('abrirRefuerzo', async () => {
+  S.ui.refuerzo = { nombre: '', correo: '', frase: '', sexo: null, foto: null, veteranos: null }; pintar();
+  try { const d = await llamar('veteranos', {}, 1); if (S.ui.refuerzo) { S.ui.refuerzo.veteranos = d.lista; pintar(); } } catch (err) { if (S.ui.refuerzo) { S.ui.refuerzo.veteranos = []; pintar(); } }
+});
+accion('cerrarRefuerzo', () => { S.ui.refuerzo = null; pintar(); });
+accion('refuerzoSexo', (k) => { S.ui.refuerzo.sexo = k; pintar(); });
+accion('usarVeterano', (id) => {
+  const R = S.ui.refuerzo, v = (R.veteranos || []).find((x) => x.id === id);
+  if (!v) return;
+  Object.assign(R, { vet: id, nombre: v.nombre, correo: v.correo || '', frase: v.frase || '', foto: v.foto || null, sexo: v.sexo || null });
+  pintar();
+});
+accion('incorporar', async () => {
+  const R = S.ui.refuerzo;
+  if (!R || !(R.nombre || '').trim()) { aviso('Falta el nombre.'); return; }
+  const r = await llamar('incorporar', { nombre: R.nombre.trim(), correo: (R.correo || '').trim(), frase: R.frase || '', foto: R.foto, sexo: R.sexo || adivinarSexo(R.nombre).s });
+  const nombre = R.nombre.trim();
+  S.ui.refuerzo = null;
+  await refrescar(true);
+  aviso(`${nombre} se incorpora a la guerra${r.batallas ? ' con ' + plural(r.batallas, 'batalla', 'batallas') : ''}. ${r.enviada ? 'Su orden de movilización va de camino.' : r.sinCorreo ? 'No tiene correo: pásale el enlace general para que toque su carta.' : 'No se pudo enviar su orden: revisa el correo.'}`, true);
+});
+
 accion('liberarBorrar', async (id) => {
   const G = porId(S.est.gente), n = G[id] ? G[id].nombre : '';
   if (S.ui.confirmaBorrar !== id) { S.ui.confirmaBorrar = id; aviso(`Se borrarán los votos hechos con la carta de ${n} y su enlace dejará de valer. Pulsa otra vez para confirmarlo.`); return; }
