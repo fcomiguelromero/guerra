@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=59';
-import { escena } from './monigotes.js?v=59';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=59';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=59';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=59';
-import { recortarFoto } from './recorte.js?v=59';
-import { icono, ILU } from './dibujos.js?v=59';
-import { frente, filaRezagados } from './graficos.js?v=59';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=60';
+import { escena } from './monigotes.js?v=60';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=60';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=60';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=60';
+import { recortarFoto } from './recorte.js?v=60';
+import { icono, ILU } from './dibujos.js?v=60';
+import { frente, filaRezagados } from './graficos.js?v=60';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -808,16 +808,22 @@ function hojaRefuerzo(e) {
   if (!R) return '';
   const ya = (v) => e.gente.some((g) => (v.correo && g.correo && g.correo.toLowerCase() === v.correo.toLowerCase()) || g.nombre.trim().toLowerCase() === v.nombre.trim().toLowerCase());
   const vets = (R.veteranos || []).filter((v) => !ya(v));
+  const foto = R.foto && S.fotos[R.foto];
+  if (R.foto && !foto) pedirFotos([R.foto]);
   const s = R.sexo || adivinarSexo(R.nombre).s, nc = e.gente.filter((x) => x.combate && x.estado !== 'expulsado').length;
   return `<div class="hoja-fondo" data-a="cerrarRefuerzo" aria-hidden="true"></div>
     <section class="hoja" role="dialog" aria-modal="true" aria-label="Incorporar a un combatiente"><span class="hoja-asa" aria-hidden="true"></span>
       <h2 class="h2">Refuerzos</h2>
       ${vets.length ? `<div class="col g4"><span class="peq t2">Veteranos de otras guerras: tócalo para rellenar sus datos</span><div class="fila" style="flex-wrap:wrap;gap:6px">${vets.slice(0, 24).map((v) => `<button class="chip-vet ${R.vet === v.id ? 'sel' : ''}" data-a="usarVeterano" data-v="${esc(v.id)}">${esc(v.nombre)}</button>`).join('')}</div></div>` : R.veteranos ? '' : '<p class="peq t2">Buscando veteranos…</p>'}
+      <div class="fila" style="gap:12px;align-items:center"><div class="col" style="gap:6px;flex:none;align-items:center"><label class="retrato" title="${foto ? 'Cambiar la foto' : 'Elegir foto'}"><input type="file" accept="image/*" hidden data-c="refuerzoFoto">${foto ? `<img src="${foto}" alt="Foto de ${esc(R.nombre || '')}">` : 'Elegir foto'}</label>
+        ${foto ? '<button class="btn chico linea" data-a="refuerzoEncuadre">Encuadrar</button>' : ''}</div>
+        <p class="peq t2" style="margin:0">La foto de perfil sale en su carta, en su orden de movilización y en el aviso que reciben los demás.</p></div>
       <label class="campo"><span>Nombre</span><input class="entrada" id="rf-nombre" data-m="refuerzo.nombre" value="${esc(R.nombre || '')}" autocomplete="off"></label>
       <label class="campo"><span>Correo (para su orden de movilización)</span><input class="entrada" id="rf-correo" type="email" data-m="refuerzo.correo" value="${esc(R.correo || '')}" autocomplete="off"></label>
       <div class="campo-sexo"><span class="peq t2">Se le nombra como</span><div class="opciones" id="rf-sexo" role="group">${[['h', 'Él'], ['m', 'Ella']].map(([k, t]) => `<button data-a="refuerzoSexo" data-v="${k}" aria-pressed="${s === k}">${t}</button>`).join('')}</div></div>
       <label class="campo"><span>Grito de guerra (opcional)</span><input class="entrada" id="rf-frase" data-m="refuerzo.frase" value="${esc(R.frase || '')}" autocomplete="off"></label>
-      <p class="peq t2" style="margin:0">${e.guerra.modo === 'cosas' ? 'Votará todas las batallas.' : `Tendrá ${plural(nc, 'batalla nueva', 'batallas nuevas')}, una contra cada contendiente, repartidas en las ofensivas; el resto también tendrá que votarlas.`} La foto se la puedes poner después en «Ajustes de la guerra».</p>
+      <p class="peq t2" style="margin:0">${e.guerra.modo === 'cosas' ? 'Votará todas las batallas.' : `Tendrá ${plural(nc, 'batalla nueva', 'batallas nuevas')}, una contra cada contendiente, repartidas en las ofensivas; el resto también tendrá que votarlas.`}</p>
+      <label class="fila" style="gap:8px;align-items:center"><input type="checkbox" data-c="refuerzoAvisar" ${R.avisar === false ? '' : 'checked'}><span class="med">Avisar al resto por correo, con su ficha y qué cabe esperar ${s === 'm' ? 'de ella' : 'de él'}</span></label>
       <div class="fila" style="gap:8px"><button class="btn linea medio" data-a="cerrarRefuerzo">Cancelar</button><button class="btn medio crece" data-a="incorporar">Incorporar a la guerra</button></div></section>`;
 }
 document.addEventListener('input', (ev) => {
@@ -832,6 +838,19 @@ accion('abrirRefuerzo', async () => {
 });
 accion('cerrarRefuerzo', () => { S.ui.refuerzo = null; pintar(); });
 accion('refuerzoSexo', (k) => { S.ui.refuerzo.sexo = k; pintar(); });
+accion('refuerzoAvisar', (v, el) => { S.ui.refuerzo.avisar = el.checked; });
+async function encuadreRefuerzo(fuente) {
+  const datos = await recortarFoto(fuente);
+  if (!datos || !S.ui.refuerzo) return;
+  aviso('Subiendo la foto…', true);
+  const r = await llamar('subirFoto', { datos });
+  S.fotos[r.id] = datos;
+  S.ui.refuerzo.foto = r.id;
+  pintar();
+  aviso('Foto lista.', true);
+}
+accion('refuerzoFoto', async (v, el) => { const a = el.files && el.files[0]; el.value = ''; if (a) await encuadreRefuerzo(a); });
+accion('refuerzoEncuadre', async () => { const f = S.ui.refuerzo && S.fotos[S.ui.refuerzo.foto]; if (f) await encuadreRefuerzo(f); });
 accion('usarVeterano', (id) => {
   const R = S.ui.refuerzo, v = (R.veteranos || []).find((x) => x.id === id);
   if (!v) return;
@@ -841,11 +860,11 @@ accion('usarVeterano', (id) => {
 accion('incorporar', async () => {
   const R = S.ui.refuerzo;
   if (!R || !(R.nombre || '').trim()) { aviso('Falta el nombre.'); return; }
-  const r = await llamar('incorporar', { nombre: R.nombre.trim(), correo: (R.correo || '').trim(), frase: R.frase || '', foto: R.foto, sexo: R.sexo || adivinarSexo(R.nombre).s });
+  const r = await llamar('incorporar', { nombre: R.nombre.trim(), correo: (R.correo || '').trim(), frase: R.frase || '', foto: R.foto, sexo: R.sexo || adivinarSexo(R.nombre).s, avisar: R.avisar !== false });
   const nombre = R.nombre.trim();
   S.ui.refuerzo = null;
   await refrescar(true);
-  aviso(`${nombre} se incorpora a la guerra${r.batallas ? ' con ' + plural(r.batallas, 'batalla', 'batallas') : ''}. ${r.enviada ? 'Su orden de movilización va de camino.' : r.sinCorreo ? 'No tiene correo: pásale el enlace general para que toque su carta.' : 'No se pudo enviar su orden: revisa el correo.'}`, true);
+  aviso(`${nombre} se incorpora a la guerra${r.batallas ? ' con ' + plural(r.batallas, 'batalla', 'batallas') : ''}. ${r.enviada ? 'Su orden de movilización va de camino.' : r.sinCorreo ? 'No tiene correo: pásale el enlace general para que toque su carta.' : 'No se pudo enviar su orden: revisa el correo.'}${r.avisados ? ` Avisados ${plural(r.avisados, 'combatiente', 'combatientes')}.` : ''}`, true);
 });
 
 accion('liberarBorrar', async (id) => {

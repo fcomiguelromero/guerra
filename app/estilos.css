@@ -782,3 +782,5 @@ ul, ol { padding: 0; list-style: none; }
 /* ================================================================ refuerzos (incorporar con la guerra empezada) */
 .chip-vet { padding: 6px 12px; border-radius: 999px; border: 1px solid #3a3566; background: rgba(22,19,43,.9); color: var(--txt); font-size: 14px; cursor: pointer; }
 .chip-vet.sel { border-color: var(--teal); background: rgba(94,240,208,.12); color: var(--teal); }
+.hoja .retrato { width: 84px; height: 84px; flex: none; padding: 0; border: 1px dashed var(--borde); border-radius: 10px; background: var(--sup); color: var(--txt2); font-size: 11px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; }
+.hoja .retrato img { width: 100%; height: 100%; object-fit: cover; }

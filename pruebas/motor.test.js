@@ -1057,6 +1057,10 @@ prueba('refuerzos: alguien se incorpora con la guerra empezada, combate contra t
   const porOf = {}; doc.batallas.forEach((b) => { [b.a, b.b].forEach((x) => { porOf[x + ':' + b.of] = (porOf[x + ':' + b.of] || 0) + 1; }); });
   assert.ok(Object.values(porOf).every((n) => n === 1), 'nadie combate dos veces en la misma ofensiva');
   assert.ok(w.correos.some((m) => m.para === 'zoe@ejemplo.test'), 'Zoe recibe su orden de movilización');
+  const avisos = w.correos.filter((m) => /Llegan refuerzos/.test(m.asunto || ''));
+  assert.strictEqual(r.avisados, 5, 'se avisa a los otros cinco');
+  assert.strictEqual(avisos.length, 5);
+  assert.ok(avisos.every((m) => m.para !== 'zoe@ejemplo.test' && /Qué cabe esperar de ella/.test(m.html) && /La combatiente Zoe/.test(m.html)), 'el aviso habla de ella');
   const est = w.do('estado', { token: zoe.token });
   assert.strictEqual(est.batallas.filter((b) => b.mia).length, antes, 'Zoe vota todas las batallas en las que no está');
   // Quien ya había votado todo tiene ahora las nuevas pendientes; al votar todos, la guerra termina.

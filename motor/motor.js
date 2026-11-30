@@ -32,7 +32,7 @@ function parrafo(v, max) { return String(v == null ? '' : v).replace(/\r/g, '').
 function norm(s) { return txt(s, 200).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 // Género gramatical de cada combatiente: «h» (él) o «m» (ella). Copia de app/genero.js: si se cambia allí, hay que cambiarlo aquí.
 function conjunto(t) { var m = {}; t.split(' ').forEach(function (x) { if (x) m[x] = true; }); return m; }
-var NOMBRES_ELLA = conjunto('carmen isabel raquel pilar rocio consuelo mercedes dolores beatriz ines belen ruth nieves sol luz miriam ester esther abigail ' +
+var NOMBRES_ELLA = conjunto('carmen isabel raquel pilar rocio consuelo mercedes dolores beatriz ines irene nicole michelle jacqueline desiree ivonne yvonne aimee chantal adele belen ruth nieves sol luz miriam ester esther abigail ' +
   'montserrat flor amparo encarnacion asuncion concepcion itziar noemi mabel maribel lourdes iris judith elisabet elizabeth salud paz angeles remedios ' +
   'milagros trinidad soledad piedad caridad leire uxue aitziber maite jone lis cloe chloe zoe cande mari isa lu marisol rosario guadalupe reyes ' +
   'raquel macarena ingrid carmen yaiza naiara arancha begonya nur noor rut edurne amaia ainhoa miren itsaso iratxe idoia aranzazu arantzazu ' +
@@ -1846,8 +1846,18 @@ function crearMotor(env) {
     }
     guardar(doc);
     anotar(doc, 'mando', 'incorporar', nombre + ' (' + nuevas + ' batallas nuevas)');
-    var enviada = enviarOrden(doc, g, t);
-    return { id: g.id, batallas: nuevas, enviada: enviada, sinCorreo: !correo };
+    var enviada = enviarOrden(doc, g, t), avisados = 0;
+    if (p.avisar !== false) {
+      var informe = informeRefuerzo(doc, g), foto = g.foto ? env.leerFoto(g.foto) : null;
+      if (foto && !/^data:image\//.test(String(foto))) foto = null;
+      votantes(doc).forEach(function (o) {
+        if (o.id === g.id || !o.correo || !o.token) return;
+        try { env.correo(componerRefuerzo(doc, g, o, informe, foto)); avisados++; }
+        catch (e) { anotar(doc, 'mando', 'correo fallido', 'Aviso de refuerzo a ' + o.nombre + ': ' + String(e && e.message || e).slice(0, 200)); }
+      });
+      if (avisados) anotar(doc, 'mando', 'correo', 'Aviso de la llegada de ' + nombre + ' a ' + plural(avisados, 'combatiente', 'combatientes'));
+    }
+    return { id: g.id, batallas: nuevas, enviada: enviada, sinCorreo: !correo, avisados: avisados };
   });
 
   definir('declarar', { escribe: true, quien: 'mando' }, function (ctx, p) {
@@ -1957,6 +1967,64 @@ function crearMotor(env) {
       html: marcoCorreo(doc, cuerpo, 'Dentro tienes ' + enumerar(extras) + '.', { expediente: true, fecha: ahora(), pestana: 'Orden', negociado: 'NEGOCIADO DE RECLUTAMIENTO', titulo: 'Orden de movilización', sello: 'Urgente', sello2: 'Incorporación inmediata' }),
       imagenes: (tropa ? [{ cid: 'tropa', datos: tropa }] : []).concat(foto ? [{ cid: 'foto', datos: foto }] : []),
       texto: (c.apertura ? c.apertura + '\n\n' : '') + 'Entra a la guerra con tu enlace personal (no lo reenvíes): ' + enlace + (c.remate ? '\n\n' + c.remate : '')
+    };
+  }
+  // ---------------------------------------------------------------- aviso de refuerzo al resto de la tropa
+  var TIT_PREMIO = { rebelde: ['el más rebelde', 'la más rebelde'], borrego: ['el más borrego', 'la más borrega'], tardon: ['el más tardón', 'la más tardona'], adivino: ['el adivino', 'la adivina'] };
+  // Lo que cabe esperar del refuerzo: su hoja de servicios si es veterano y una predicción del servicio de inteligencia.
+  function informeRefuerzo(doc, g) {
+    var m = sexoDe(g) === 'm', puntos = [], lista = g.persona ? cronicas() : [];
+    var hoja = [];
+    lista.forEach(function (c) { c.gente.forEach(function (x) { if (x.persona === g.persona && !x.desertor) hoja.push({ c: c, x: x }); }); });
+    if (hoja.length) {
+      puntos.push(generar('{{Veterano|Veterana}} de ' + plural(hoja.length, 'guerra', 'guerras') + '. Grado: ' + (GRADOS[g.grado || 0] || GRADOS[0]).toLowerCase() + '.', g));
+      var con = hoja.filter(function (h) { return h.x.combate && h.x.pos; });
+      var oros = con.filter(function (h) { return h.c.campeon === h.x.id; });
+      if (oros.length) puntos.push(generar('Ha ganado ' + (oros.length === 1 ? 'la ' + oros[0].c.nombre : plural(oros.length, 'guerra', 'guerras')) + '. Viene a por más.', g));
+      else if (con.length) {
+        var mejor = con.reduce(function (a, b) { return b.x.pos < a.x.pos ? b : a; });
+        puntos.push('Su mejor puesto: ' + mejor.x.pos + '.º de ' + mejor.c.gente.filter(function (y) { return y.combate; }).length + ' en la ' + mejor.c.nombre + '.');
+      }
+      var med = [];
+      hoja.forEach(function (h) { (h.x.premios || []).forEach(function (pr) { if (TIT_PREMIO[pr.cual]) med.push(TIT_PREMIO[pr.cual][m ? 1 : 0]); }); });
+      if (med.length) puntos.push('Condecoraciones: ' + enumerar(med.filter(function (v, i) { return med.indexOf(v) === i; }).map(function (v) { return '«' + v + '»'; })) + '.');
+    } else {
+      puntos.push(generar('Sin hoja de servicios: es la primera guerra en la que {{se le ve|se la ve}}. Nadie sabe de qué es capaz.', g));
+    }
+    if (g.frase) puntos.push('Su grito de guerra: «' + g.frase + '».');
+    var PRED = [
+      'Llega con las piernas frescas mientras los demás ya acusan el desgaste. Ojo.',
+      'Fuentes cercanas aseguran que lleva días {{preparado|preparada}} para este momento.',
+      '{{Su perfil es el del francotirador|Su perfil es el de la francotiradora}}: callado, paciente y letal en la votación.',
+      'Los analistas creen que puede darle la vuelta a la clasificación entera.',
+      'El servicio de inteligencia no descarta que sea un caballo de Troya.',
+      'Viene sin rencores acumulados: nadie {{le|la}} ha votado en contra… todavía.'
+    ];
+    puntos.push(generar(PRED[Math.floor(env.azar() * PRED.length)], g));
+    return puntos;
+  }
+  function componerRefuerzo(doc, g, o, informe, foto) {
+    var mia = doc.batallas.filter(function (b) { return (b.a === g.id && b.b === o.id) || (b.b === g.id && b.a === o.id); })[0];
+    var porVotar = doc.batallas.filter(function (b) { return (b.a === g.id || b.b === g.id) && b.a !== o.id && b.b !== o.id && o.vota; }).length;
+    var ab = abiertas(doc, ahora()), el = sexoDe(g) === 'm' ? 'ella' : 'él';
+    var cifras = [];
+    if (porVotar) cifras.push([porVotar, porVotar === 1 ? 'batalla nueva por votar' : 'batallas nuevas por votar']);
+    if (mia) cifras.push([mia.of, 'ofensiva de tu duelo']);
+    var cuerpo = fichaFiliacion(doc, g, foto) +
+      '<p style="margin:0 0 14px;font-size:19px;font-weight:bold">' + esc(o.nombre) + ', llegan refuerzos al frente.</p>' +
+      '<p style="margin:0 0 16px">' + esc(generar('{{El|La}} combatiente ', g) + g.nombre + ' se incorpora a la ' + doc.nombre + ' con la guerra ya en marcha.') +
+        (g.combate ? ' Combatirá contra todos los que siguen en pie.' : ' Votará como uno más.') + '</p>' +
+      '<p style="margin:0 0 6px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#6b5d43">Informe de inteligencia · Qué cabe esperar de ' + el + '</p>' +
+      '<ul style="margin:0 0 18px;padding:0 0 0 20px">' + informe.map(function (x) { return '<li style="margin:0 0 6px">' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      (cifras.length ? cifrasCorreo(cifras) : '') +
+      (mia ? '<p style="margin:0 0 16px">' + (mia.of <= ab ? 'Vuestro duelo ya está abierto: lo votan los demás.' : 'Vuestro duelo llegará en la ofensiva ' + mia.of + '.') + '</p>' : '') +
+      (porVotar ? '<p style="margin:0 0 16px">La guerra no se cierra hasta que se voten sus batallas: entra y vota.</p>' : '') +
+      botonCorreo(enlacePersonal(o), porVotar ? 'Votar las batallas nuevas' : 'Entrar a la guerra') + pieFirma(doc, true);
+    return {
+      para: o.correo, nombre: nombreMando(doc), asunto: 'Llegan refuerzos: ' + g.nombre + ' se une a la ' + doc.nombre,
+      html: marcoCorreo(doc, cuerpo, 'Tu enlace es personal: no lo reenvíes.', { expediente: true, fecha: ahora(), pestana: 'Parte', negociado: 'NEGOCIADO DE INTELIGENCIA', titulo: 'Llegan refuerzos', sello: 'Confidencial', sello2: 'Nuevo combatiente' }),
+      imagenes: foto ? [{ cid: 'foto', datos: foto }] : [],
+      texto: g.nombre + ' se ha unido a la ' + doc.nombre + '.\n\n' + informe.join('\n') + '\n\nEntra con tu enlace personal (no lo reenvíes): ' + enlacePersonal(o)
     };
   }
   function enviarOrden(doc, g, t) {

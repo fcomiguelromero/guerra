@@ -166,6 +166,8 @@ const quieto = async (p) => { await p.waitForLoadState('networkidle'); await p.w
     // Refuerzos: con la guerra empezada se incorpora alguien nuevo desde el cuartel general.
     await m.reload(); await quieto(m);
     await m.locator('[data-a="abrirRefuerzo"]').click(); await m.waitForSelector('#rf-nombre');
+    await m.locator('input[type=file][data-c="refuerzoFoto"]').setInputFiles(fotos[0]);
+    await m.waitForSelector('.recorte-marco img'); await m.locator('.recorte-si').click(); await m.waitForSelector('.hoja .retrato img');
     await m.fill('#rf-nombre', 'Irene'); await m.fill('#rf-correo', 'irene@ejemplo.test');
     await foto(m, '06b-refuerzos', true);
     await m.locator('[data-a="incorporar"]').click();
@@ -173,6 +175,9 @@ const quieto = async (p) => { await p.waitForLoadState('networkidle'); await p.w
     const ordenIrene = (await api('_prueba', {})).correos.filter((c) => c.para === 'irene@ejemplo.test').pop();
     assert.ok(ordenIrene, 'Irene recibe su orden de movilización');
     tok['Irene'] = /#t=([\w.]+)/.exec(ordenIrene.html)[1];
+    const avisoIrene = (await api('_prueba', {})).correos.filter((c) => /Llegan refuerzos/.test(c.asunto || ''));
+    assert.ok(avisoIrene.length >= 5 && avisoIrene.every((c) => c.para !== 'irene@ejemplo.test' && (c.imagenes || []).some((x) => x.cid === 'foto')), 'el resto recibe el aviso con la foto de Irene');
+    fs.writeFileSync(path.join(SALIDA, 'aviso-refuerzo.html'), avisoIrene[0].html.replace(/cid:foto/g, avisoIrene[0].imagenes.find((x) => x.cid === 'foto').datos));
     for (const n of Object.keys(tok)) {
       const sn = await api('estado', { token: tok[n] });
       for (const b of sn.batallas.filter((x) => x.mia && !x.voto)) await api('votar', { token: tok[n], batalla: b.id, elegido: b.b });

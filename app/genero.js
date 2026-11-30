@@ -1,7 +1,7 @@
 // Género gramatical de cada combatiente: «h» (él) o «m» (ella).
 // Si el alto mando no lo ha marcado, se adivina por el nombre; «dudoso» avisa de que conviene confirmarlo.
 // El motor (motor/motor.js) lleva una copia de esta misma función: si se cambia aquí, hay que cambiarla allí.
-const ELLA = new Set(('carmen isabel raquel pilar rocio consuelo mercedes dolores beatriz ines belen ruth nieves sol luz miriam ester esther abigail ' +
+const ELLA = new Set(('carmen isabel raquel pilar rocio consuelo mercedes dolores beatriz ines irene nicole michelle jacqueline desiree ivonne yvonne aimee chantal adele belen ruth nieves sol luz miriam ester esther abigail ' +
   'montserrat flor amparo encarnacion asuncion concepcion itziar noemi mabel maribel lourdes iris judith elisabet elizabeth salud paz angeles remedios ' +
   'milagros trinidad soledad piedad caridad leire uxue aitziber maite jone lis cloe chloe zoe cande mari isa lu marisol rosario guadalupe reyes ' +
   'raquel macarena ingrid carmen yaiza naiara arancha begonya nur noor rut edurne amaia ainhoa miren itsaso iratxe idoia aranzazu arantzazu ' +
