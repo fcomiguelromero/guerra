@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=61';
-import { escena } from './monigotes.js?v=61';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=61';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=61';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=61';
-import { recortarFoto } from './recorte.js?v=61';
-import { icono, ILU } from './dibujos.js?v=61';
-import { frente, filaRezagados } from './graficos.js?v=61';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=62';
+import { escena } from './monigotes.js?v=62';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=62';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=62';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=62';
+import { recortarFoto } from './recorte.js?v=62';
+import { icono, ILU } from './dibujos.js?v=62';
+import { frente, filaRezagados } from './graficos.js?v=62';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -736,7 +736,8 @@ registrar('/cuartel', () => {
   }));
   const errores = m.correos.filter((c) => c.error || !c.correo);
   return marco(`${volver('/guerras', 'Tus guerras')}${cab(tituloGuerra(e.guerra), 'Cuartel general')}
-    <section class="caja ${abierta ? '' : 'teal'}"><div class="fila entre"><h2 class="h2">${abierta ? 'Conflicto en curso' : NOMBRE_FASE[fase]}</h2><span class="peq t2">Abierta el ${fecha(e.guerra.declarada)}</span></div>
+    <section class="caja ${abierta ? '' : 'teal'}"><div class="fila entre"><h2 class="h2">${abierta ? 'Conflicto en curso' : NOMBRE_FASE[fase]}</h2>${abierta ? "" : `<span class="peq t2">Abierta el ${fecha(e.guerra.declarada)}</span>`}</div>
+      ${abierta && m.calendario ? calendarioGuerra(m.calendario) : ''}
       <span class="sobre">La línea del frente</span>${frente(pr.emitidos, pr.total, 'votos emitidos')}
       ${e.porra ? `<div class="fila entre med"><span>Porras recibidas</span><strong>${e.porra.recibidas} de ${e.porra.de}</strong></div><div class="medidor"><i style="width:${pct(e.porra.recibidas, e.porra.de)}%"></i></div>
         ${(m.porraPendiente || []).length ? `<div class="col g4"><span class="peq t2">Faltan por hacer la porra:</span>
@@ -762,7 +763,7 @@ registrar('/cuartel', () => {
     ${fase === 'publicada' && !(e.duelo && !e.duelo.cerrado) ? `<section class="caja oro"><h2 class="h2">La victoria</h2><div class="fila" style="flex-wrap:wrap">${botonCartel('podio', ico('wasap') + 'Cartel de la victoria', 'btn oro medio crece')}${botonCartel('diploma', 'Cruz al mérito', 'btn linea medio crece')}</div></section>` : ''}
     ${abierta && !e.guerra.cuadro ? `<section class="caja"><h2 class="h2">Refuerzos</h2>
       <p class="med t2">¿Se apunta alguien tarde? Incorpóralo a la guerra: ${e.guerra.modo === 'cosas' ? 'votará todas las batallas' : `combatirá contra los ${plural(e.gente.filter((x) => x.combate && x.estado !== 'expulsado').length, 'contendiente', 'contendientes')} que siguen en pie y votará todas las batallas en las que no esté`}. Le llega su orden de movilización. Si hace falta para que nadie combata dos veces el mismo día, la guerra se alarga con las ofensivas necesarias.</p>
-      ${m.dobles ? `<div class="caja rosa aviso-cambiada med" style="gap:6px"><strong>Duelos dobles por delante.</strong> En las ofensivas que aún no se han abierto hay ${plural(m.dobles.n, 'combate', 'combates')} de más: alguien combate dos veces el mismo día. Se pueden repartir de nuevo sin dobles; la guerra pasaría de ${m.dobles.ahora} a ${m.dobles.ofensivas} ofensivas. Las que ya están abiertas no se tocan.
+      ${m.dobles ? `<div class="caja rosa aviso-cambiada med" style="gap:6px"><strong>Duelos dobles por delante.</strong> En las ofensivas que aún no se han abierto hay ${plural(m.dobles.n, 'combate', 'combates')} de más: alguien combate dos veces el mismo día. Se pueden repartir de nuevo sin dobles; la guerra pasaría de ${m.dobles.ahora} a ${m.dobles.ofensivas} ofensivas${m.dobles.ultima ? ` y la última se abriría el ${diaLargo(m.dobles.ultima)}` : ''}. Las que ya están abiertas no se tocan.
         <button class="btn medio" style="margin-top:10px" data-a="quitarDobles">${S.ui.confirmarDobles ? `Sí, alargar a ${m.dobles.ofensivas} ofensivas` : 'Quitar los duelos dobles'}</button></div>` : ''}
       <button class="btn linea medio" data-a="abrirRefuerzo">${ico('mas')}Incorporar a un combatiente</button></section>${hojaRefuerzo(e)}` : ''}
     <section class="caja"><h2 class="h2">Enlaces y cartas</h2>
@@ -834,12 +835,22 @@ document.addEventListener('input', (ev) => {
   const s = adivinarSexo(ev.target.value).s;
   caja.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === s)));
 });
+// Cuándo empezó, en qué ofensiva va y cuándo se abre la última (la guerra termina en cuanto todos la voten).
+const diaLargo = (ts) => new Date(ts).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+function calendarioGuerra(c) {
+  const fila = (k, v) => `<div class="fila entre med"><span class="t2">${k}</span><strong style="text-align:right">${v}</strong></div>`;
+  return `<div class="col g4" style="margin:2px 0 10px">
+    ${c.inicio ? fila('Empezó', diaLargo(c.inicio)) : ''}
+    ${fila('Ofensivas', c.abiertas != null && c.abiertas < c.total ? `va por la ${c.abiertas}.ª de ${c.total}` : `las ${c.total} abiertas`)}
+    ${c.ultima ? fila('Última ofensiva', `${diaLargo(c.ultima)}, ${new Date(c.ultima).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`) : ''}
+    <span class="peq t2">${c.ultima ? 'La guerra termina en cuanto todos voten las batallas de la última ofensiva.' : 'La guerra termina en cuanto todos voten todas las batallas.'}</span></div>`;
+}
 accion('quitarDobles', async () => {
   if (!S.ui.confirmarDobles) { S.ui.confirmarDobles = true; pintar(); return; }
   S.ui.confirmarDobles = false;
   const r = await llamar('quitarDobles', {});
   await refrescar(true);
-  aviso(`Hecho: ya nadie combate dos veces en una ofensiva. La guerra tiene ahora ${r.ofensivas} ofensivas.`, true);
+  aviso(`Hecho: ya nadie combate dos veces en una ofensiva. La guerra tiene ahora ${r.ofensivas} ofensivas${r.ultima ? `; la última, el ${diaLargo(r.ultima)}` : ''}.`, true);
 });
 accion('abrirRefuerzo', async () => {
   S.ui.refuerzo = { nombre: '', correo: '', frase: '', sexo: null, foto: null, veteranos: null }; pintar();
@@ -873,7 +884,7 @@ accion('incorporar', async () => {
   const nombre = R.nombre.trim();
   S.ui.refuerzo = null;
   await refrescar(true);
-  aviso(`${nombre} se incorpora a la guerra${r.batallas ? ' con ' + plural(r.batallas, 'batalla', 'batallas') : ''}.${r.alargada ? ` La guerra se alarga ${plural(r.alargada, 'ofensiva', 'ofensivas')} (ahora son ${r.ofensivas}) para que nadie combata dos veces el mismo día.` : ''} ${r.enviada ? 'Su orden de movilización va de camino.' : r.sinCorreo ? 'No tiene correo: pásale el enlace general para que toque su carta.' : 'No se pudo enviar su orden: revisa el correo.'}${r.avisados ? ` Avisados ${plural(r.avisados, 'combatiente', 'combatientes')}.` : ''}`, true);
+  aviso(`${nombre} se incorpora a la guerra${r.batallas ? ' con ' + plural(r.batallas, 'batalla', 'batallas') : ''}.${r.alargada ? ` La guerra se alarga ${plural(r.alargada, 'ofensiva', 'ofensivas')} (ahora son ${r.ofensivas}${r.ultima ? `; la última, el ${diaLargo(r.ultima)}` : ''}) para que nadie combata dos veces el mismo día.` : ''} ${r.enviada ? 'Su orden de movilización va de camino.' : r.sinCorreo ? 'No tiene correo: pásale el enlace general para que toque su carta.' : 'No se pudo enviar su orden: revisa el correo.'}${r.avisados ? ` Avisados ${plural(r.avisados, 'combatiente', 'combatientes')}.` : ''}`, true);
 });
 
 accion('liberarBorrar', async (id) => {

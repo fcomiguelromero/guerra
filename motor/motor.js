@@ -978,6 +978,11 @@ function crearMotor(env) {
     if (doc.ritmo !== 'diaria' || doc.fase !== 'abierta') return total;
     return Math.min(total, 1 + Math.max(0, Math.floor((t - primeraHora(doc)) / DIA)));
   }
+  // Cuándo se abre la ofensiva n con ritmo diario (la 1.ª, al declarar). Sin ritmo diario no hay fecha: todas están abiertas.
+  function horaOfensiva(doc, n) {
+    if (doc.ritmo !== 'diaria' || !doc.declarada || esTorneo(doc)) return null;
+    return n <= 1 ? doc.declarada : primeraHora(doc) + (n - 1) * DIA;
+  }
   function proximaOfensiva(doc, t) {
     var ab = abiertas(doc, t);
     return doc.ritmo === 'diaria' && doc.fase === 'abierta' && ab < totalOfensivas(doc) ? primeraHora(doc) + ab * DIA : null;
@@ -1302,7 +1307,9 @@ function crearMotor(env) {
     var d = doc.diana || {};
     return {
       general: doc.clave ? claveGeneral(doc) : null,
-      dobles: doc.fase === 'abierta' && !esTorneo(doc) ? (function () { var ab = abiertas(doc, t), n = doblesPendientes(doc, ab); return n ? { n: n, ofensivas: ensayoSinDobles(doc, ab).ofensivas, ahora: totalOfensivas(doc) } : null; })() : null,
+      dobles: doc.fase === 'abierta' && !esTorneo(doc) ? (function () { var ab = abiertas(doc, t), n = doblesPendientes(doc, ab); if (!n) return null; var of = ensayoSinDobles(doc, ab).ofensivas; return { n: n, ofensivas: of, ahora: totalOfensivas(doc), ultima: horaOfensiva(doc, of) }; })() : null,
+      // Calendario: cuándo empezó y cuándo se abre la última ofensiva (con ritmo diario); termina en cuanto todos la voten.
+      calendario: { inicio: doc.declarada || null, total: totalOfensivas(doc), abiertas: doc.fase === 'abierta' ? abiertas(doc, t) : null, ultima: doc.fase === 'abierta' ? horaOfensiva(doc, totalOfensivas(doc)) : null },
       pullas: pend.map(function (p) { return { id: p.id, de: p.de, texto: p.texto, ts: p.ts }; }),
       emitidas: (doc.pullas || []).filter(function (p) { return p.estado === 'emitida'; }).length,
       proximaDiana: doc.fase === 'abierta' && d.activa ? (d.ultimo || doc.declarada) + d.cadaDias * DIA : null,
@@ -1865,7 +1872,7 @@ function crearMotor(env) {
       });
       if (avisados) anotar(doc, 'mando', 'correo', 'Aviso de la llegada de ' + nombre + ' a ' + plural(avisados, 'combatiente', 'combatientes'));
     }
-    return { id: g.id, batallas: nuevas, enviada: enviada, sinCorreo: !correo, avisados: avisados, alargada: alargada || 0, ofensivas: totalOfensivas(doc) };
+    return { id: g.id, batallas: nuevas, enviada: enviada, sinCorreo: !correo, avisados: avisados, alargada: alargada || 0, ofensivas: totalOfensivas(doc), ultima: horaOfensiva(doc, totalOfensivas(doc)) };
   });
 
   definir('declarar', { escribe: true, quien: 'mando' }, function (ctx, p) {
@@ -2028,7 +2035,7 @@ function crearMotor(env) {
     doc.batallas.forEach(function (b) { b.of = nuevas[b.id]; });
     guardar(doc);
     anotar(doc, 'mando', 'reorganizar', 'Sin duelos dobles: de ' + antes + ' a ' + totalOfensivas(doc) + ' ofensivas');
-    return { antes: antes, ofensivas: totalOfensivas(doc) };
+    return { antes: antes, ofensivas: totalOfensivas(doc), ultima: horaOfensiva(doc, totalOfensivas(doc)) };
   });
 
   // ---------------------------------------------------------------- aviso de refuerzo al resto de la tropa

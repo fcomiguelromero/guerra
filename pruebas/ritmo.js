@@ -169,6 +169,12 @@ const texto = (p) => p.locator('#app').innerText();
     assert.ok(!(await ma.locator('[data-a="alCombate"]').count()), 'la bienvenida no se repite en la misma ofensiva');
     assert.ok(/Ofensiva 2 de 5/i.test(await texto(ma)));
     await foto(ma, '04-ofensiva-2');
+    // El cuartel general dice cuándo empezó y cuándo se abre la última ofensiva.
+    await m.reload(); await m.waitForLoadState('networkidle');
+    if (!/Conflicto en curso/.test(await texto(m))) { const g = m.locator('[data-a="abrirGuerra"]').first(); if (await g.count()) { await g.click(); await m.waitForTimeout(600); } }
+    const tc = await texto(m);
+    assert.ok(/Empezó/.test(tc) && /va por la 2\.ª de 5/.test(tc) && /Última ofensiva/.test(tc), 'el cuartel muestra el calendario');
+    await foto(m, '04b-cuartel-calendario');
 
     // --- Radio Macuto: emitir avisando; el enlace del correo lleva a la radio
     await api('pulla', { token: tok['Carmen'], texto: 'Javier vota con los ojos cerrados.' });
