@@ -795,7 +795,9 @@ function expedienteCorreo(doc, cuerpo, pie, o) {
   var maquina = 'font-family:\'Courier New\',Courier,monospace', num = String(doc.id || '').slice(-4).toUpperCase();
   var fecha = o.fecha ? new Date(o.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase() : '';
   var sello = function (t, c) { return '<span style="display:inline-block;padding:3px 10px;border:3px double ' + c + ';border-radius:6px;color:' + c + ';' + maquina + ';font-weight:bold;font-size:16px;letter-spacing:3px;text-transform:uppercase">' + esc(t) + '</span>'; };
-  return '<div style="margin:0;padding:30px 10px 48px;background-color:#0d0b1a;font-family:Arial,Helvetica,sans-serif">' +
+  // Fondo: la mesa de mapas del Estado Mayor (mosaico sin costuras, centrado).
+  var fondo = o.fondo ? 'background-image:url(' + o.fondo + ');background-repeat:repeat;background-size:1200px auto;background-position:center top;' : '';
+  return '<div style="margin:0;padding:40px 10px 56px;background-color:#0d0b1a;' + fondo + 'font-family:Arial,Helvetica,sans-serif">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;margin:0 auto">' +
     '<tr><td style="padding:0 0 0 18px"><span style="display:inline-block;padding:5px 14px;border-radius:8px 8px 0 0;background-color:#c9a86a;' + maquina + ';font-weight:bold;font-size:12px;letter-spacing:1px;color:#3b2f1c">' + esc((o.pestana || 'Expediente') + ' n.º ' + num) + '</span></td></tr>' +
     '<tr><td style="padding:14px;border-radius:4px 14px 14px 14px;background-color:#c9a86a">' +
@@ -1023,7 +1025,7 @@ function crearMotor(env) {
               (pasan.length ? '<p style="margin:0 0 14px;color:#cdc8e6">Pasan de ronda: <strong style="color:#ffffff">' + esc(enumerar(pasan)) + '</strong>. Los votos de cada cruce, en el desfile.</p>' : '') +
               '<p style="margin:0 0 14px;color:#cdc8e6">Tienes ' + plural(debe, 'cruce', 'cruces') + ' por votar. La ronda se cierra cuando vote todo el mundo.</p>' +
               botonCorreo(enlacePersonal(g), 'Ver el cuadro y votar') + pieFirma(doc, true),
-              '¡Sólo puede quedar uno!', { expediente: true, fecha: ahora(), pestana: 'Parte de ronda', negociado: 'NEGOCIADO DE OPERACIONES', sello: n === total ? 'Final' : 'Nueva ronda', titulo: ronda }),
+              '¡Sólo puede quedar uno!', { expediente: true, fondo: urlApp() + 'assets/correo-expediente.jpg', fecha: ahora(), pestana: 'Parte de ronda', negociado: 'NEGOCIADO DE OPERACIONES', sello: n === total ? 'Final' : 'Nueva ronda', titulo: ronda }),
             texto: g.nombre + ', se abre ' + ronda.toLowerCase() + '. A votar: ' + enlacePersonal(g)
           });
           enviados++;
@@ -1034,7 +1036,7 @@ function crearMotor(env) {
           html: marcoCorreo(doc, '<p style="margin:0 0 14px;font-size:19px;font-weight:bold">' + esc(g.nombre) + ', hay batallas nuevas.</p>' +
             '<p style="margin:0 0 14px;color:#cdc8e6">Se ha abierto la ofensiva ' + n + ' de ' + total + '. Tienes ' + plural(debe, 'batalla', 'batallas') + ' por votar' + (n < total ? '; mañana a las ' + HORA_OFENSIVA + ':00, la siguiente.' : ': es la última ofensiva.') + '</p>' +
             botonCorreo(enlacePersonal(g), 'A las trincheras') + (n === 2 ? consejoApp() : '') + pieFirma(doc, true),
-            'Recibirás un aviso cada día mientras se abran ofensivas.', { expediente: true, fecha: ahora(), pestana: 'Parte de ofensiva', negociado: 'NEGOCIADO DE OPERACIONES', sello: n < total ? 'Ofensiva ' + n : 'Última ofensiva', sello2: plural(debe, 'batalla', 'batallas'), titulo: 'Ofensiva ' + n + ' de ' + total }),
+            'Recibirás un aviso cada día mientras se abran ofensivas.', { expediente: true, fondo: urlApp() + 'assets/correo-expediente.jpg', fecha: ahora(), pestana: 'Parte de ofensiva', negociado: 'NEGOCIADO DE OPERACIONES', sello: n < total ? 'Ofensiva ' + n : 'Última ofensiva', sello2: plural(debe, 'batalla', 'batallas'), titulo: 'Ofensiva ' + n + ' de ' + total }),
           texto: g.nombre + ', se ha abierto la ofensiva ' + n + ' de ' + total + '. A votar: ' + enlacePersonal(g)
         });
         enviados++;
@@ -1964,7 +1966,7 @@ function crearMotor(env) {
     var extras = ['las ordenanzas'].concat(doc.extras.porra ? ['la porra'] : []).concat(['las crónicas']);
     return {
       para: g.correo, nombre: nombreMando(doc), asunto: c.asunto || '¡Comienza la ' + doc.nombre + '!',
-      html: marcoCorreo(doc, cuerpo, 'Dentro tienes ' + enumerar(extras) + '.', { expediente: true, fecha: ahora(), pestana: 'Orden', negociado: 'NEGOCIADO DE RECLUTAMIENTO', titulo: 'Orden de movilización', sello: 'Urgente', sello2: 'Incorporación inmediata' }),
+      html: marcoCorreo(doc, cuerpo, 'Dentro tienes ' + enumerar(extras) + '.', { expediente: true, fondo: urlApp() + 'assets/correo-expediente.jpg', fecha: ahora(), pestana: 'Orden', negociado: 'NEGOCIADO DE RECLUTAMIENTO', titulo: 'Orden de movilización', sello: 'Urgente', sello2: 'Incorporación inmediata' }),
       imagenes: (tropa ? [{ cid: 'tropa', datos: tropa }] : []).concat(foto ? [{ cid: 'foto', datos: foto }] : []),
       texto: (c.apertura ? c.apertura + '\n\n' : '') + 'Entra a la guerra con tu enlace personal (no lo reenvíes): ' + enlace + (c.remate ? '\n\n' + c.remate : '')
     };
@@ -2022,7 +2024,7 @@ function crearMotor(env) {
       botonCorreo(enlacePersonal(o), porVotar ? 'Votar las batallas nuevas' : 'Entrar a la guerra') + pieFirma(doc, true);
     return {
       para: o.correo, nombre: nombreMando(doc), asunto: 'Llegan refuerzos: ' + g.nombre + ' se une a la ' + doc.nombre,
-      html: marcoCorreo(doc, cuerpo, 'Tu enlace es personal: no lo reenvíes.', { expediente: true, fecha: ahora(), pestana: 'Parte', negociado: 'NEGOCIADO DE INTELIGENCIA', titulo: 'Llegan refuerzos', sello: 'Confidencial', sello2: 'Nuevo combatiente' }),
+      html: marcoCorreo(doc, cuerpo, 'Tu enlace es personal: no lo reenvíes.', { expediente: true, fondo: urlApp() + 'assets/correo-expediente.jpg', fecha: ahora(), pestana: 'Parte', negociado: 'NEGOCIADO DE INTELIGENCIA', titulo: 'Llegan refuerzos', sello: 'Confidencial', sello2: 'Nuevo combatiente' }),
       imagenes: foto ? [{ cid: 'foto', datos: foto }] : [],
       texto: g.nombre + ' se ha unido a la ' + doc.nombre + '.\n\n' + informe.join('\n') + '\n\nEntra con tu enlace personal (no lo reenvíes): ' + enlacePersonal(o)
     };

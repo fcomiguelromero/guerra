@@ -2,7 +2,7 @@
 // en las que aparecen como mascotas (trinchera, alto el fuego, espía, Radio Macuto).
 
 // Un monigote, en una caja de 100×100. o.dormido: ojos cerrados; o.sinFusil; o.mira: hacia dónde mira.
-function figura(cual, o = {}) {
+export function figura(cual, o = {}) {
   const usa = cual === 'usa';
   // Morritos de beso: unos labios fruncidos hacia el lado de la pareja; se animan con CSS (.morro).
   const morro = (x, y) => `<g class="morro"><path d="M${x - 5} ${y} Q${x - 2.5} ${y - 4} ${x} ${y - 1.2} Q${x + 2.5} ${y - 4} ${x + 5} ${y} Q${x} ${y + 5.5} ${x - 5} ${y} Z" fill="#ff4fb8" stroke="#a8237a" stroke-width=".8"/><path d="M${x - 4} ${y} Q${x} ${y + 1.6} ${x + 4} ${y}" stroke="#a8237a" stroke-width=".9" fill="none"/></g>`;
