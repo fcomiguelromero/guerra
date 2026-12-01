@@ -2,7 +2,7 @@
 // · El manifiesto se rehace al vuelo para que la app instalada abra directamente con el enlace personal
 //   de quien la instala (en el iPhone, la app de la pantalla de inicio no comparte memoria con Safari).
 // · En Android/Chrome se aprovecha el aviso de instalación del navegador; en el iPhone se explica el paso.
-import { S, ico, accion, pintar, preferencia } from './base.js?v=62';
+import { S, ico, accion, pintar, preferencia } from './base.js?v=63';
 
 const base = location.origin + location.pathname.replace(/index\.html$/, '');
 let aviso = null;   // el evento «beforeinstallprompt» de Chrome, si llega

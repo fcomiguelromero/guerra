@@ -36,6 +36,7 @@ export const ICONOS = {
   candado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   rayo: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  bomba: '<path d="M7 14c0-2.5 2-4 5-4s5 1.5 5 4-2 3-5 3-5-.5-5-3z"/><path d="M10 17v4h4v-4"/><path d="M8 21h8"/><path d="M9 10c-1.5-.5-2.5-2-2-3.5S9.5 4 11 4.5c.5-1.5 3-1.5 3.5 0 1.5-.5 3 .5 3 2s-1 2.5-2.5 3.5"/>',
   grados: '<path d="M6 14l6-4 6 4"/><path d="M6 19l6-4 6 4"/><path d="M6 9l6-4 6 4"/>',
   vs: '<rect x="2" y="5" width="8" height="13" rx="2"/><rect x="14" y="5" width="8" height="13" rx="2"/>',
   cuadro: '<path d="M3 5h5v4H3zM3 15h5v4H3z"/><path d="M8 7h3v10H8M11 12h4"/><path d="M15 10h6v4h-6z"/>',

@@ -976,16 +976,18 @@ function crearMotor(env) {
     if (esTorneo(doc) && doc.cuadro) return doc.cuadro.actual;
     var total = totalOfensivas(doc);
     if (doc.ritmo !== 'diaria' || doc.fase !== 'abierta') return total;
-    return Math.min(total, 1 + Math.max(0, Math.floor((t - primeraHora(doc)) / DIA)));
+    // doc.adelanto: ofensivas que el alto mando ha adelantado con la bomba H.
+    return Math.min(total, 1 + (doc.adelanto || 0) + Math.max(0, Math.floor((t - primeraHora(doc)) / DIA)));
   }
   // Cuándo se abre la ofensiva n con ritmo diario (la 1.ª, al declarar). Sin ritmo diario no hay fecha: todas están abiertas.
   function horaOfensiva(doc, n) {
     if (doc.ritmo !== 'diaria' || !doc.declarada || esTorneo(doc)) return null;
-    return n <= 1 ? doc.declarada : primeraHora(doc) + (n - 1) * DIA;
+    var k = n - 1 - (doc.adelanto || 0);
+    return k <= 0 ? doc.declarada : primeraHora(doc) + k * DIA;
   }
   function proximaOfensiva(doc, t) {
     var ab = abiertas(doc, t);
-    return doc.ritmo === 'diaria' && doc.fase === 'abierta' && ab < totalOfensivas(doc) ? primeraHora(doc) + ab * DIA : null;
+    return doc.ritmo === 'diaria' && doc.fase === 'abierta' && ab < totalOfensivas(doc) ? primeraHora(doc) + (ab - (doc.adelanto || 0)) * DIA : null;
   }
   function textoDesfile(doc) {
     var f = doc.desfileFecha ? doc.desfileFecha.charAt(0).toUpperCase() + doc.desfileFecha.slice(1) : '';
@@ -1309,7 +1311,7 @@ function crearMotor(env) {
       general: doc.clave ? claveGeneral(doc) : null,
       dobles: doc.fase === 'abierta' && !esTorneo(doc) ? (function () { var ab = abiertas(doc, t), n = doblesPendientes(doc, ab); if (!n) return null; var of = ensayoSinDobles(doc, ab).ofensivas; return { n: n, ofensivas: of, ahora: totalOfensivas(doc), ultima: horaOfensiva(doc, of) }; })() : null,
       // Calendario: cuándo empezó y cuándo se abre la última ofensiva (con ritmo diario); termina en cuanto todos la voten.
-      calendario: { inicio: doc.declarada || null, total: totalOfensivas(doc), abiertas: doc.fase === 'abierta' ? abiertas(doc, t) : null, ultima: doc.fase === 'abierta' ? horaOfensiva(doc, totalOfensivas(doc)) : null },
+      calendario: { diaria: doc.ritmo === 'diaria' && !esTorneo(doc), adelanto: doc.adelanto || 0, inicio: doc.declarada || null, total: totalOfensivas(doc), abiertas: doc.fase === 'abierta' ? abiertas(doc, t) : null, ultima: doc.fase === 'abierta' ? horaOfensiva(doc, totalOfensivas(doc)) : null },
       pullas: pend.map(function (p) { return { id: p.id, de: p.de, texto: p.texto, ts: p.ts }; }),
       emitidas: (doc.pullas || []).filter(function (p) { return p.estado === 'emitida'; }).length,
       proximaDiana: doc.fase === 'abierta' && d.activa ? (d.ultimo || doc.declarada) + d.cadaDias * DIA : null,
@@ -1984,6 +1986,52 @@ function crearMotor(env) {
       texto: (c.apertura ? c.apertura + '\n\n' : '') + 'Entra a la guerra con tu enlace personal (no lo reenvíes): ' + enlace + (c.remate ? '\n\n' + c.remate : '')
     };
   }
+  // ---------------------------------------------------------------- bomba H: adelantar ofensivas
+  // Abre ya las n ofensivas siguientes (o todas) y corre el calendario: la guerra acaba antes. Avisa por correo.
+  definir('adelantar', { escribe: true, quien: 'mando' }, function (ctx, p) {
+    var doc = ctx.doc, t = ctx.ahora;
+    exigir(doc.fase === 'abierta', 'fase', 'Sólo se puede adelantar una guerra abierta.');
+    exigir(doc.ritmo === 'diaria' && !esTorneo(doc), 'ritmo', 'Sólo las guerras con una ofensiva al día tienen ofensivas que adelantar.');
+    var total = totalOfensivas(doc), ab = abiertas(doc, t), quedan = total - ab;
+    exigir(quedan > 0, 'quedan', 'Ya están abiertas todas las ofensivas.');
+    var n = p.n === 'todas' ? quedan : Math.floor(Number(p.n));
+    exigir(n >= 1, 'n', 'Elige cuántas ofensivas adelantar.');
+    n = Math.min(n, quedan);
+    doc.adelanto = (doc.adelanto || 0) + n;
+    var ahora2 = abiertas(doc, t);
+    doc.avisadas = ahora2;  // el aviso de las 9:00 no repite estas
+    guardar(doc);
+    anotar(doc, 'mando', 'bomba H', 'Adelantadas ' + plural(n, 'ofensiva', 'ofensivas') + ': abiertas ' + ahora2 + ' de ' + total);
+    var enviados = p.avisar === false ? 0 : avisarBomba(doc, ab + 1, ahora2, n, t);
+    return { adelantadas: n, abiertas: ahora2, total: total, ultima: ahora2 < total ? horaOfensiva(doc, total) : null, avisados: enviados };
+  });
+  function avisarBomba(doc, desde, hasta, n, t) {
+    var total = totalOfensivas(doc), enviados = 0, ultima = hasta < total ? horaOfensiva(doc, total) : null;
+    var rango = desde === hasta ? 'la ofensiva ' + desde : 'las ofensivas ' + desde + ' a ' + hasta;
+    var dia = function (ts) { return new Date(ts).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); };
+    votantes(doc).forEach(function (g) {
+      if (!g.correo || g.estado !== 'activo') return;
+      var debe = batallasDe(doc, g).filter(function (b) { return b.of <= hasta && !votoDe(doc, b, g.id); }).length;
+      if (!debe) return;
+      try {
+        env.correo({
+          para: g.correo, nombre: nombreMando(doc), asunto: doc.nombre + ': ¡bomba H! Se adelanta la guerra',
+          html: marcoCorreo(doc, '<p style="margin:0 0 14px;font-size:19px;font-weight:bold">' + esc(g.nombre) + ', ¡bomba H!</p>' +
+            '<p style="margin:0 0 14px">El alto mando ha lanzado la bomba H y adelanta la guerra ' + plural(n, 'ofensiva', 'ofensivas') + ': se abren de golpe ' + rango + ' de ' + total + '.</p>' +
+            cifrasCorreo([[debe, debe === 1 ? 'batalla por votar' : 'batallas por votar'], [hasta + '/' + total, 'ofensivas abiertas']]) +
+            '<p style="margin:0 0 14px">' + (ultima ? 'La última ofensiva se abrirá el ' + dia(ultima) + ' a las ' + HORA_OFENSIVA + ':00.' : 'Ya están abiertas todas las ofensivas: la guerra termina en cuanto todo el mundo vote.') + '</p>' +
+            botonCorreo(enlacePersonal(g), 'A las trincheras') + pieFirma(doc, true),
+            'Tu enlace es personal: no lo reenvíes.', { expediente: true, fondo: urlApp() + 'assets/correo-expediente.jpg', fecha: t, pestana: 'Parte de ofensiva', negociado: 'NEGOCIADO DE OPERACIONES', titulo: '¡Bomba H!', sello: 'Bomba H', sello2: plural(n, 'ofensiva adelantada', 'ofensivas adelantadas') }),
+          texto: g.nombre + ', el alto mando adelanta la guerra: se abren ' + rango + '. Tienes ' + plural(debe, 'batalla', 'batallas') + ' por votar: ' + enlacePersonal(g)
+        });
+        enviados++;
+      } catch (e) { g.correoError = String(e && e.message || e).slice(0, 200); }
+    });
+    anotar(doc, '', 'correo', 'Bomba H: ' + enviados + ' correos');
+    guardar(doc);
+    return enviados;
+  }
+
   // ---------------------------------------------------------------- reparto sin duelos dobles
   // Quién combate en cada ofensiva: { ofensiva: { id: n.º de batallas } }.
   function ocupacion(batallas) {

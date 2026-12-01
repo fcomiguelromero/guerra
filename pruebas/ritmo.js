@@ -175,6 +175,11 @@ const texto = (p) => p.locator('#app').innerText();
     const tc = await texto(m);
     assert.ok(/Empezó/.test(tc) && /va por la 2\.ª de 5/.test(tc) && /Última ofensiva/.test(tc), 'el cuartel muestra el calendario');
     await foto(m, '04b-cuartel-calendario');
+    // Bomba H: se abre el panel, se eligen 2 ofensivas y se ve el efecto (aquí se cancela; el motor lo prueba entero).
+    await m.locator('[data-a="abrirBomba"]').click(); await m.locator('[data-a="bombaN"][data-v="2"]').click();
+    assert.ok(/las ofensivas 3 a 4/.test(await texto(m)), 'el panel explica qué se adelanta');
+    await foto(m, '04c-bomba-h');
+    await m.locator('[data-a="cerrarBomba"]').click();
 
     // --- Radio Macuto: emitir avisando; el enlace del correo lleva a la radio
     await api('pulla', { token: tok['Carmen'], texto: 'Javier vota con los ojos cerrados.' });

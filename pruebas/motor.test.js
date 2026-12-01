@@ -1103,6 +1103,30 @@ prueba('refuerzos sin duelos dobles: con 20 y a diario, la guerra se alarga y na
   w.falla('dobles', () => w.mando('quitarDobles', { guerra: id }));
 });
 
+prueba('bomba H: el alto mando adelanta ofensivas, avisa por correo y el calendario se corre', () => {
+  const w = mundo(41);
+  const id = crearGuerra(w, { nombres: NOMBRES.slice(0, 7), plan: { ritmo: 'diaria' } });
+  const g = declarar(w, id);
+  const cal = () => w.mando('plan', { guerra: id }).mando.calendario;
+  const c0 = cal();
+  assert.strictEqual(c0.total, 7); assert.strictEqual(c0.abiertas, 1);
+  w.falla('n', () => w.mando('adelantar', { guerra: id, n: 0 }));
+  const n0 = w.correos.length;
+  const r = w.mando('adelantar', { guerra: id, n: 2 });
+  assert.strictEqual(r.abiertas, 3);
+  assert.strictEqual(w.do('estado', { token: g.tok['María'] }).guerra.abiertas, 3);
+  assert.strictEqual(cal().ultima, c0.ultima - 2 * 24 * 3600000, 'la última ofensiva llega dos días antes');
+  const bombas = w.correos.slice(n0);
+  assert.ok(bombas.length >= 6 && bombas.every((m) => /bomba H/i.test(m.asunto) && /las ofensivas 2 a 3/.test(m.html)), 'aviso de bomba H');
+  // Al día siguiente, a las 9:00, se abre la 4.ª (no se repiten las adelantadas).
+  w.pasa(24 * 3600000); w.motor.reloj();
+  assert.strictEqual(w.do('estado', { token: g.tok['María'] }).guerra.abiertas, 4);
+  assert.ok(w.correos.slice(n0 + bombas.length).every((m) => /ofensiva 4 de 7/.test(m.asunto)));
+  const t = w.mando('adelantar', { guerra: id, n: 'todas' });
+  assert.strictEqual(t.abiertas, 7); assert.strictEqual(t.ultima, null);
+  w.falla('quedan', () => w.mando('adelantar', { guerra: id, n: 1 }));
+});
+
 prueba('género: el motor y la app adivinan igual, y las frases cambian con él o ella', () => {
   const fuente = fs.readFileSync(path.join(__dirname, '..', 'app', 'genero.js'), 'utf8').replace(/^export /gm, '');
   const app = new Function(fuente + '; return { adivinarSexo, sexoDe, tituloPremio, medallaPremio };')();

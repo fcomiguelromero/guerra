@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=62';
-import { escena } from './monigotes.js?v=62';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=62';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=62';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=62';
-import { recortarFoto } from './recorte.js?v=62';
-import { icono, ILU } from './dibujos.js?v=62';
-import { frente, filaRezagados } from './graficos.js?v=62';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=63';
+import { escena } from './monigotes.js?v=63';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=63';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=63';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=63';
+import { recortarFoto } from './recorte.js?v=63';
+import { icono, ILU } from './dibujos.js?v=63';
+import { frente, filaRezagados } from './graficos.js?v=63';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -843,8 +843,39 @@ function calendarioGuerra(c) {
     ${c.inicio ? fila('Empezó', diaLargo(c.inicio)) : ''}
     ${fila('Ofensivas', c.abiertas != null && c.abiertas < c.total ? `va por la ${c.abiertas}.ª de ${c.total}` : `las ${c.total} abiertas`)}
     ${c.ultima ? fila('Última ofensiva', `${diaLargo(c.ultima)}, ${new Date(c.ultima).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`) : ''}
-    <span class="peq t2">${c.ultima ? 'La guerra termina en cuanto todos voten las batallas de la última ofensiva.' : 'La guerra termina en cuanto todos voten todas las batallas.'}</span></div>`;
+    <span class="peq t2">${c.ultima && c.abiertas < c.total ? 'La guerra termina en cuanto todos voten las batallas de la última ofensiva.' : 'La guerra termina en cuanto todos voten todas las batallas.'}</span>
+    ${c.diaria && c.abiertas < c.total ? bombaH(c) : ''}</div>`;
 }
+// Bomba H: adelantar 1, 2, 3… ofensivas, o todas de golpe. La guerra acaba antes.
+function bombaH(c) {
+  const B = S.ui.bomba, quedan = c.total - c.abiertas;
+  if (!B) return `<button class="btn medio bomba-h" data-a="abrirBomba">${ico('bomba')}Lanzar la bomba H</button>`;
+  const n = B.n, dia = 24 * 3600000;
+  const opciones = Array.from({ length: Math.min(quedan, 14) }, (_, i) => i + 1);
+  const efecto = !n ? 'Elige cuántas ofensivas adelantar.'
+    : n >= quedan ? 'Se abren ya todas las ofensivas: la guerra termina en cuanto todo el mundo vote.'
+    : `Se abren ya ${n === 1 ? 'la ofensiva ' + (c.abiertas + 1) : 'las ofensivas ' + (c.abiertas + 1) + ' a ' + (c.abiertas + n)}. La última se abrirá el ${diaLargo(c.ultima - n * dia)} (en vez del ${diaLargo(c.ultima)}).`;
+  return `<div class="panel-bomba col g8">
+    <strong class="med">${ico('bomba', 18)} ¿Cuántas ofensivas adelantas?</strong>
+    <div class="fila" style="flex-wrap:wrap;gap:6px">${opciones.map((k) => `<button class="chip-vet ${n === k && !B.todas ? 'sel' : ''}" data-a="bombaN" data-v="${k}">${k}</button>`).join('')}
+      <button class="chip-vet ${B.todas ? 'sel' : ''}" data-a="bombaN" data-v="todas">Todas (${quedan})</button></div>
+    <p class="peq t2" style="margin:0">${efecto} Todos reciben un correo con la noticia.</p>
+    <div class="fila" style="gap:8px"><button class="btn linea medio" data-a="cerrarBomba">Cancelar</button>
+      <button class="btn medio crece bomba-h" data-a="lanzarBomba" ${n ? '' : 'disabled'}>${n ? `¡Lanzar! Adelantar ${n >= quedan ? 'todas' : n}` : 'Lanzar'}</button></div></div>`;
+}
+accion('abrirBomba', () => { S.ui.bomba = { n: null }; pintar(); });
+accion('cerrarBomba', () => { S.ui.bomba = null; pintar(); });
+accion('bombaN', (v) => { const c = S.est && S.est.mando && S.est.mando.calendario; const quedan = c ? c.total - c.abiertas : 1; S.ui.bomba = { n: v === 'todas' ? quedan : Number(v), todas: v === 'todas' }; pintar(); });
+accion('lanzarBomba', async () => {
+  const B = S.ui.bomba;
+  if (!B || !B.n) return;
+  const r = await llamar('adelantar', { n: B.todas ? 'todas' : B.n });
+  S.ui.bomba = null;
+  document.body.classList.remove('destello'); void document.body.offsetWidth; document.body.classList.add('destello');
+  setTimeout(() => document.body.classList.remove('destello'), 1600);
+  await refrescar(true);
+  aviso(`¡Bomba H! ${r.adelantadas === 1 ? 'Adelantada 1 ofensiva' : `Adelantadas ${r.adelantadas} ofensivas`}: van abiertas ${r.abiertas} de ${r.total}.${r.ultima ? ` La última, el ${diaLargo(r.ultima)}.` : ' Ya están todas.'}${r.avisados ? ` Avisados ${plural(r.avisados, 'combatiente', 'combatientes')}.` : ''}`, true);
+});
 accion('quitarDobles', async () => {
   if (!S.ui.confirmarDobles) { S.ui.confirmarDobles = true; pintar(); return; }
   S.ui.confirmarDobles = false;
