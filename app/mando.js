@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=60';
-import { escena } from './monigotes.js?v=60';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=60';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=60';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=60';
-import { recortarFoto } from './recorte.js?v=60';
-import { icono, ILU } from './dibujos.js?v=60';
-import { frente, filaRezagados } from './graficos.js?v=60';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=61';
+import { escena } from './monigotes.js?v=61';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=61';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=61';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=61';
+import { recortarFoto } from './recorte.js?v=61';
+import { icono, ILU } from './dibujos.js?v=61';
+import { frente, filaRezagados } from './graficos.js?v=61';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -761,7 +761,9 @@ registrar('/cuartel', () => {
     ${abierta ? `<section class="caja"><h2 class="h2">Cartel de la guerra</h2><p class="med t2">Para el grupo de WhatsApp: todos los combatientes, el nombre de la guerra y la pregunta.</p>${botonCartel('guerra', ico('wasap') + 'Compartir el cartel')}</section>` : ''}
     ${fase === 'publicada' && !(e.duelo && !e.duelo.cerrado) ? `<section class="caja oro"><h2 class="h2">La victoria</h2><div class="fila" style="flex-wrap:wrap">${botonCartel('podio', ico('wasap') + 'Cartel de la victoria', 'btn oro medio crece')}${botonCartel('diploma', 'Cruz al mérito', 'btn linea medio crece')}</div></section>` : ''}
     ${abierta && !e.guerra.cuadro ? `<section class="caja"><h2 class="h2">Refuerzos</h2>
-      <p class="med t2">¿Se apunta alguien tarde? Incorpóralo a la guerra: ${e.guerra.modo === 'cosas' ? 'votará todas las batallas' : `combatirá contra los ${plural(e.gente.filter((x) => x.combate && x.estado !== 'expulsado').length, 'contendiente', 'contendientes')} que siguen en pie y votará todas las batallas en las que no esté`}. Le llega su orden de movilización.</p>
+      <p class="med t2">¿Se apunta alguien tarde? Incorpóralo a la guerra: ${e.guerra.modo === 'cosas' ? 'votará todas las batallas' : `combatirá contra los ${plural(e.gente.filter((x) => x.combate && x.estado !== 'expulsado').length, 'contendiente', 'contendientes')} que siguen en pie y votará todas las batallas en las que no esté`}. Le llega su orden de movilización. Si hace falta para que nadie combata dos veces el mismo día, la guerra se alarga con las ofensivas necesarias.</p>
+      ${m.dobles ? `<div class="caja rosa aviso-cambiada med" style="gap:6px"><strong>Duelos dobles por delante.</strong> En las ofensivas que aún no se han abierto hay ${plural(m.dobles.n, 'combate', 'combates')} de más: alguien combate dos veces el mismo día. Se pueden repartir de nuevo sin dobles; la guerra pasaría de ${m.dobles.ahora} a ${m.dobles.ofensivas} ofensivas. Las que ya están abiertas no se tocan.
+        <button class="btn medio" style="margin-top:10px" data-a="quitarDobles">${S.ui.confirmarDobles ? `Sí, alargar a ${m.dobles.ofensivas} ofensivas` : 'Quitar los duelos dobles'}</button></div>` : ''}
       <button class="btn linea medio" data-a="abrirRefuerzo">${ico('mas')}Incorporar a un combatiente</button></section>${hojaRefuerzo(e)}` : ''}
     <section class="caja"><h2 class="h2">Enlaces y cartas</h2>
       <p class="med t2">Enlace general: quien lo abra elige su carta. Sirve para quien no encuentre su correo.</p>
@@ -822,7 +824,7 @@ function hojaRefuerzo(e) {
       <label class="campo"><span>Correo (para su orden de movilización)</span><input class="entrada" id="rf-correo" type="email" data-m="refuerzo.correo" value="${esc(R.correo || '')}" autocomplete="off"></label>
       <div class="campo-sexo"><span class="peq t2">Se le nombra como</span><div class="opciones" id="rf-sexo" role="group">${[['h', 'Él'], ['m', 'Ella']].map(([k, t]) => `<button data-a="refuerzoSexo" data-v="${k}" aria-pressed="${s === k}">${t}</button>`).join('')}</div></div>
       <label class="campo"><span>Grito de guerra (opcional)</span><input class="entrada" id="rf-frase" data-m="refuerzo.frase" value="${esc(R.frase || '')}" autocomplete="off"></label>
-      <p class="peq t2" style="margin:0">${e.guerra.modo === 'cosas' ? 'Votará todas las batallas.' : `Tendrá ${plural(nc, 'batalla nueva', 'batallas nuevas')}, una contra cada contendiente, repartidas en las ofensivas; el resto también tendrá que votarlas.`}</p>
+      <p class="peq t2" style="margin:0">${e.guerra.modo === 'cosas' ? 'Votará todas las batallas.' : `Tendrá ${plural(nc, 'batalla nueva', 'batallas nuevas')}, una contra cada contendiente, repartidas en las ofensivas sin que nadie combata dos veces el mismo día (si no caben, se añaden ofensivas al final); el resto también tendrá que votarlas.`}</p>
       <label class="fila" style="gap:8px;align-items:center"><input type="checkbox" data-c="refuerzoAvisar" ${R.avisar === false ? '' : 'checked'}><span class="med">Avisar al resto por correo, con su ficha y qué cabe esperar ${s === 'm' ? 'de ella' : 'de él'}</span></label>
       <div class="fila" style="gap:8px"><button class="btn linea medio" data-a="cerrarRefuerzo">Cancelar</button><button class="btn medio crece" data-a="incorporar">Incorporar a la guerra</button></div></section>`;
 }
@@ -831,6 +833,13 @@ document.addEventListener('input', (ev) => {
   if (ev.target.id !== 'rf-nombre' || !R || R.sexo || !caja) return;
   const s = adivinarSexo(ev.target.value).s;
   caja.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === s)));
+});
+accion('quitarDobles', async () => {
+  if (!S.ui.confirmarDobles) { S.ui.confirmarDobles = true; pintar(); return; }
+  S.ui.confirmarDobles = false;
+  const r = await llamar('quitarDobles', {});
+  await refrescar(true);
+  aviso(`Hecho: ya nadie combate dos veces en una ofensiva. La guerra tiene ahora ${r.ofensivas} ofensivas.`, true);
 });
 accion('abrirRefuerzo', async () => {
   S.ui.refuerzo = { nombre: '', correo: '', frase: '', sexo: null, foto: null, veteranos: null }; pintar();
@@ -864,7 +873,7 @@ accion('incorporar', async () => {
   const nombre = R.nombre.trim();
   S.ui.refuerzo = null;
   await refrescar(true);
-  aviso(`${nombre} se incorpora a la guerra${r.batallas ? ' con ' + plural(r.batallas, 'batalla', 'batallas') : ''}. ${r.enviada ? 'Su orden de movilización va de camino.' : r.sinCorreo ? 'No tiene correo: pásale el enlace general para que toque su carta.' : 'No se pudo enviar su orden: revisa el correo.'}${r.avisados ? ` Avisados ${plural(r.avisados, 'combatiente', 'combatientes')}.` : ''}`, true);
+  aviso(`${nombre} se incorpora a la guerra${r.batallas ? ' con ' + plural(r.batallas, 'batalla', 'batallas') : ''}.${r.alargada ? ` La guerra se alarga ${plural(r.alargada, 'ofensiva', 'ofensivas')} (ahora son ${r.ofensivas}) para que nadie combata dos veces el mismo día.` : ''} ${r.enviada ? 'Su orden de movilización va de camino.' : r.sinCorreo ? 'No tiene correo: pásale el enlace general para que toque su carta.' : 'No se pudo enviar su orden: revisa el correo.'}${r.avisados ? ` Avisados ${plural(r.avisados, 'combatiente', 'combatientes')}.` : ''}`, true);
 });
 
 accion('liberarBorrar', async (id) => {

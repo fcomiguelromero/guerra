@@ -1302,6 +1302,7 @@ function crearMotor(env) {
     var d = doc.diana || {};
     return {
       general: doc.clave ? claveGeneral(doc) : null,
+      dobles: doc.fase === 'abierta' && !esTorneo(doc) ? (function () { var ab = abiertas(doc, t), n = doblesPendientes(doc, ab); return n ? { n: n, ofensivas: ensayoSinDobles(doc, ab).ofensivas, ahora: totalOfensivas(doc) } : null; })() : null,
       pullas: pend.map(function (p) { return { id: p.id, de: p.de, texto: p.texto, ts: p.ts }; }),
       emitidas: (doc.pullas || []).filter(function (p) { return p.estado === 'emitida'; }).length,
       proximaDiana: doc.fase === 'abierta' && d.activa ? (d.ultimo || doc.declarada) + d.cadaDias * DIA : null,
@@ -1832,19 +1833,24 @@ function crearMotor(env) {
     var nuevas = 0;
     if (combate) {
       var total = totalOfensivas(doc), ab = abiertas(doc, t), sig = doc.batallas.reduce(function (m, b) { return Math.max(m, b.id); }, 0) + 1;
-      var carga = {}; for (var k = 1; k <= total; k++) carga[k] = 0;
       var rivales = barajar(contendientes(doc).filter(function (c) { return c.id !== g.id; }), env.azar);
-      rivales.forEach(function (r) {
-        var ocupadas = {};
-        doc.batallas.forEach(function (b) { if (b.a === r.id || b.b === r.id) ocupadas[b.of] = true; });
-        var libres = Object.keys(carga).map(Number).filter(function (k) { return !ocupadas[k] && carga[k] === 0; });
-        var of = libres.length ? libres[libres.length - 1] : Object.keys(carga).map(Number).sort(function (x, y) {
-          return (carga[x] - carga[y]) || ((y > ab) - (x > ab)) || (y - x);
-        })[0];
-        carga[of]++;
-        doc.batallas.push(env.azar() < 0.5 ? { id: sig++, of: of, a: g.id, b: r.id } : { id: sig++, of: of, a: r.id, b: g.id });
-        nuevas++;
+      var mias = rivales.map(function (r) { return env.azar() < 0.5 ? { id: sig++, of: 0, a: g.id, b: r.id } : { id: sig++, of: 0, a: r.id, b: g.id }; });
+      // Primero, en las ofensivas en las que su rival descansa (sin alargar nada); si alguno no descansa nunca,
+      // se reorganizan las ofensivas que aún no se han abierto y se añaden las que hagan falta: nadie combate dos veces el mismo día.
+      var ocupado = ocupacion(doc.batallas), mio = {};
+      var cabe = mias.every(function (b) {
+        var r = b.a === g.id ? b.b : b.a, libres = [];
+        for (var k = 1; k <= total; k++) if (!mio[k] && !(ocupado[k] && ocupado[k][r])) libres.push(k);
+        if (!libres.length) return false;
+        b.of = libres[libres.length - 1]; mio[b.of] = true; return true;
       });
+      if (!cabe) {
+        mias.forEach(function (b) { b.of = 0; });
+        doc.batallas = doc.batallas.concat(mias);
+        sinDobles(doc, ab, mias);
+      } else doc.batallas = doc.batallas.concat(mias);
+      nuevas = mias.length;
+      var alargada = totalOfensivas(doc) - total;
     }
     guardar(doc);
     anotar(doc, 'mando', 'incorporar', nombre + ' (' + nuevas + ' batallas nuevas)');
@@ -1859,7 +1865,7 @@ function crearMotor(env) {
       });
       if (avisados) anotar(doc, 'mando', 'correo', 'Aviso de la llegada de ' + nombre + ' a ' + plural(avisados, 'combatiente', 'combatientes'));
     }
-    return { id: g.id, batallas: nuevas, enviada: enviada, sinCorreo: !correo, avisados: avisados };
+    return { id: g.id, batallas: nuevas, enviada: enviada, sinCorreo: !correo, avisados: avisados, alargada: alargada || 0, ofensivas: totalOfensivas(doc) };
   });
 
   definir('declarar', { escribe: true, quien: 'mando' }, function (ctx, p) {
@@ -1971,6 +1977,60 @@ function crearMotor(env) {
       texto: (c.apertura ? c.apertura + '\n\n' : '') + 'Entra a la guerra con tu enlace personal (no lo reenvíes): ' + enlace + (c.remate ? '\n\n' + c.remate : '')
     };
   }
+  // ---------------------------------------------------------------- reparto sin duelos dobles
+  // Quién combate en cada ofensiva: { ofensiva: { id: n.º de batallas } }.
+  function ocupacion(batallas) {
+    var o = {};
+    batallas.forEach(function (b) { if (!b.of) return; var k = o[b.of] = o[b.of] || {}; k[b.a] = (k[b.a] || 0) + 1; k[b.b] = (k[b.b] || 0) + 1; });
+    return o;
+  }
+  // Duelos dobles (alguien que combate dos veces en una misma ofensiva) en las ofensivas que aún no se han abierto.
+  function doblesPendientes(doc, ab) {
+    var o = ocupacion(doc.batallas.filter(function (b) { return b.of > ab; })), n = 0;
+    Object.keys(o).forEach(function (k) { Object.keys(o[k]).forEach(function (id) { n += o[k][id] - 1; }); });
+    return n;
+  }
+  // Reparte de nuevo las batallas de las ofensivas aún cerradas (y las sueltas de «extra») desde la ofensiva ab+1,
+  // sin que nadie combata dos veces en la misma ofensiva; añade ofensivas al final si hace falta.
+  // Primero las de quien más batallas tiene pendientes: así sale el menor número de ofensivas.
+  function sinDobles(doc, ab, extra) {
+    var mover = doc.batallas.filter(function (b) { return b.of > ab || extra.indexOf(b) >= 0; });
+    var fijas = ocupacion(doc.batallas.filter(function (b) { return mover.indexOf(b) < 0; }));
+    // Las sueltas, antes en una ofensiva ya abierta si los dos están libres en ella.
+    extra.forEach(function (b) {
+      for (var k = ab; k >= 1; k--) { var f = fijas[k] = fijas[k] || {}; if (!f[b.a] && !f[b.b]) { b.of = k; f[b.a] = f[b.b] = 1; mover.splice(mover.indexOf(b), 1); return; } }
+    });
+    var resto = mover.slice(), k = ab + 1;
+    while (resto.length) {
+      var grado = {};
+      resto.forEach(function (b) { grado[b.a] = (grado[b.a] || 0) + 1; grado[b.b] = (grado[b.b] || 0) + 1; });
+      resto.sort(function (x, y) {
+        return (Math.max(grado[y.a], grado[y.b]) - Math.max(grado[x.a], grado[x.b])) || (grado[y.a] + grado[y.b] - grado[x.a] - grado[x.b]) || (x.id - y.id);
+      });
+      var usado = {}, f = fijas[k] || {}, quedan = [];
+      Object.keys(f).forEach(function (id) { usado[id] = true; });
+      resto.forEach(function (b) { if (!usado[b.a] && !usado[b.b]) { b.of = k; usado[b.a] = usado[b.b] = true; } else quedan.push(b); });
+      resto = quedan; k++;
+    }
+  }
+  // Ensayo: cuántas ofensivas tendría la guerra si se quitan los duelos dobles pendientes.
+  function ensayoSinDobles(doc, ab) {
+    var copia = { batallas: doc.batallas.map(function (b) { return { id: b.id, of: b.of, a: b.a, b: b.b }; }) };
+    sinDobles(copia, ab, []);
+    return { dobles: doblesPendientes(doc, ab), ofensivas: totalOfensivas(copia), copia: copia };
+  }
+  definir('quitarDobles', { escribe: true, quien: 'mando' }, function (ctx, p) {
+    var doc = ctx.doc, t = ctx.ahora;
+    exigir(doc.fase === 'abierta' && !esTorneo(doc), 'fase', 'Sólo en una guerra de liga abierta.');
+    var ab = abiertas(doc, t), antes = totalOfensivas(doc), e = ensayoSinDobles(doc, ab);
+    exigir(e.dobles > 0, 'dobles', 'No quedan duelos dobles en las ofensivas que aún no se han abierto.');
+    var nuevas = {}; e.copia.batallas.forEach(function (b) { nuevas[b.id] = b.of; });
+    doc.batallas.forEach(function (b) { b.of = nuevas[b.id]; });
+    guardar(doc);
+    anotar(doc, 'mando', 'reorganizar', 'Sin duelos dobles: de ' + antes + ' a ' + totalOfensivas(doc) + ' ofensivas');
+    return { antes: antes, ofensivas: totalOfensivas(doc) };
+  });
+
   // ---------------------------------------------------------------- aviso de refuerzo al resto de la tropa
   var TIT_PREMIO = { rebelde: ['el más rebelde', 'la más rebelde'], borrego: ['el más borrego', 'la más borrega'], tardon: ['el más tardón', 'la más tardona'], adivino: ['el adivino', 'la adivina'] };
   // Lo que cabe esperar del refuerzo: su hoja de servicios si es veterano y una predicción del servicio de inteligencia.

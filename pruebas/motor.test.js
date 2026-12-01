@@ -28,6 +28,7 @@ function mundo(seed) {
   w.mando = (accion, p) => w.do(accion, Object.assign({ mando: 'clave-mando' }, p));
   w.falla = (codigo, fn) => { try { fn(); } catch (e) { assert.ok(e.fallo, 'error inesperado: ' + e.stack); assert.strictEqual(e.codigo, codigo); return; } assert.fail('debía fallar con ' + codigo); };
   w.doc = (id) => JSON.parse(docs.get('guerra:' + id));
+  w.guardar = (doc) => docs.set('guerra:' + doc.id, JSON.stringify(doc));
   w.pasa = (ms) => { w.t += ms; };
   return w;
 }
@@ -1068,6 +1069,38 @@ prueba('refuerzos: alguien se incorpora con la guerra empezada, combate contra t
   ['Zoe'].concat(NOMBRES.slice(0, 5)).forEach((n) => votarTodo(w, g2, n));
   w.pasa(60000);
   assert.strictEqual(w.do('estado', { token: zoe.token }).guerra.fase, 'terminada');
+});
+
+prueba('refuerzos sin duelos dobles: con 20 y a diario, la guerra se alarga y nadie combate dos veces el mismo día', () => {
+  const w = mundo(23);
+  const veinte = Array.from({ length: 20 }, (_, i) => 'Soldado ' + (i + 1));
+  const id = crearGuerra(w, { nombres: veinte, plan: { ritmo: 'diaria' } });
+  declarar(w, id);
+  assert.strictEqual(Math.max(...w.doc(id).batallas.map((b) => b.of)), 19);
+  w.pasa(3 * 24 * 3600000);  // ofensiva 4 abierta
+  const sinTocar = w.doc(id).batallas.filter((b) => b.of <= 4).map((b) => b.id + ':' + b.of).sort().join();
+  const r = w.mando('incorporar', { guerra: id, nombre: 'Ricardo', correo: 'r@ejemplo.test', avisar: false });
+  const doc = w.doc(id);
+  assert.strictEqual(r.batallas, 20);
+  assert.ok(r.alargada > 0 && r.ofensivas === 19 + r.alargada, 'se alarga: ' + r.ofensivas);
+  assert.ok(r.ofensivas <= 25, 'con el menor número razonable de ofensivas: ' + r.ofensivas);
+  const veces = {};
+  doc.batallas.forEach((b) => [b.a, b.b].forEach((x) => { const k = x + ':' + b.of; veces[k] = (veces[k] || 0) + 1; }));
+  assert.ok(Object.values(veces).every((n) => n === 1), 'nadie combate dos veces en la misma ofensiva');
+  assert.strictEqual(doc.batallas.filter((b) => b.of <= 4 && !b.a.startsWith('x')).filter((b) => sinTocar.includes(b.id + ':' + b.of)).length, 40, 'las ofensivas ya abiertas no se tocan');
+  assert.strictEqual(doc.batallas.length, 190 + 20);
+  // Una guerra con dobles ya hechos (como con el reparto antiguo): el alto mando los quita de las ofensivas por abrir.
+  const d2 = w.doc(id), rico = d2.gente.find((g) => g.nombre === 'Ricardo').id;
+  d2.batallas.filter((b) => b.a === rico || b.b === rico).forEach((b, i) => { b.of = 1 + (i % 19); });
+  w.guardar(d2);
+  const vista = w.mando('plan', { guerra: id }).mando.dobles;
+  assert.ok(vista && vista.n > 0, 'el cuartel ve los dobles');
+  const q = w.mando('quitarDobles', { guerra: id });
+  assert.strictEqual(q.ofensivas, vista.ofensivas);
+  const d3 = w.doc(id), v3 = {};
+  d3.batallas.filter((b) => b.of > 4).forEach((b) => [b.a, b.b].forEach((x) => { const k = x + ':' + b.of; v3[k] = (v3[k] || 0) + 1; }));
+  assert.ok(Object.values(v3).every((n) => n === 1), 'sin dobles en las ofensivas por abrir');
+  w.falla('dobles', () => w.mando('quitarDobles', { guerra: id }));
 });
 
 prueba('género: el motor y la app adivinan igual, y las frases cambian con él o ella', () => {
