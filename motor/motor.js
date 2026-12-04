@@ -16,6 +16,8 @@ var EXTRAS = ['porra', 'espia', 'desfile', 'proclamas', 'condecoraciones', 'radi
   'duelo', 'sincronia', 'lealtad', 'porraPareja', 'guinos'];
 // Extras de parejas: sólo cuentan si hay parejas marcadas, y se pueden cambiar hasta el desfile.
 var EXTRAS_PAREJA = ['duelo', 'sincronia', 'lealtad', 'porraPareja', 'guinos'];
+// Extras que se pueden encender o apagar con la guerra ya en marcha (hasta el desfile): cuentan desde ese momento.
+var EXTRAS_EN_MARCHA = ['proclamas', 'radio', 'condecoraciones', 'termometro', 'narrador'];
 var GRADOS = ['Recluta', 'Soldado', 'Cabo', 'Sargento', 'Alférez', 'Teniente', 'Capitán', 'Comandante', 'Coronel', 'General'];
 
 // ---------------------------------------------------------------- utilidades
@@ -1703,6 +1705,9 @@ function crearMotor(env) {
     if (!previa && antesDesfile && p.extras) {
       var cambia = false;
       EXTRAS_PAREJA.forEach(function (k) { if (p.extras[k] != null && !!doc.extras[k] !== !!p.extras[k]) { doc.extras[k] = !!p.extras[k]; cambia = true; } });
+      EXTRAS_EN_MARCHA.forEach(function (k) {
+        if (p.extras[k] != null && !!doc.extras[k] !== !!p.extras[k]) { doc.extras[k] = !!p.extras[k]; anotar(doc, 'mando', 'extra', k + (doc.extras[k] ? ' encendido' : ' apagado') + ' con la guerra en marcha'); }
+      });
       if (cambia && p.extras.duelo != null) doc.parejasDesde = abiertas(doc, ahora());
     }
     if (Array.isArray(p.gente)) {

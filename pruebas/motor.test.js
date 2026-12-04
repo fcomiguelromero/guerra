@@ -1127,6 +1127,20 @@ prueba('bomba H: el alto mando adelanta ofensivas, avisa por correo y el calenda
   w.falla('quedan', () => w.mando('adelantar', { guerra: id, n: 1 }));
 });
 
+prueba('extras con la guerra en marcha: proclamas y radio se pueden encender; el resto queda fijo', () => {
+  const w = mundo(52);
+  const id = crearGuerra(w, { nombres: NOMBRES.slice(0, 4) });
+  w.mando('guardarPlan', { guerra: id, plan: { extras: { proclamas: false, radio: false, porra: false } } });
+  const g = declarar(w, id);
+  w.mando('guardarPlan', { guerra: id, plan: { extras: { proclamas: true, radio: true, porra: true } } });
+  const ex = w.doc(id).extras;
+  assert.strictEqual(ex.proclamas, true); assert.strictEqual(ex.radio, true);
+  assert.strictEqual(ex.porra, false, 'la porra queda como se declaró');
+  const b = w.do('estado', { token: g.tok['María'] }).batallas.find((x) => x.mia);
+  w.do('votar', { token: g.tok['María'], batalla: b.id, elegido: b.a, proclama: 'Ahora sí se puede.' });
+  assert.ok(Object.values(w.doc(id).votos).some((v) => JSON.stringify(v).includes('Ahora sí se puede.')), 'la proclama se guarda');
+});
+
 prueba('género: el motor y la app adivinan igual, y las frases cambian con él o ella', () => {
   const fuente = fs.readFileSync(path.join(__dirname, '..', 'app', 'genero.js'), 'utf8').replace(/^export /gm, '');
   const app = new Function(fuente + '; return { adivinarSexo, sexoDe, tituloPremio, medallaPremio };')();

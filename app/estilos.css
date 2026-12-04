@@ -794,3 +794,4 @@ body.destello::after { content: ''; position: fixed; inset: 0; z-index: 999; poi
   background: radial-gradient(circle at 50% 60%, #fff 0, #ffe9a8 18%, #ff8a3d 40%, rgba(255,61,110,.6) 62%, rgba(13,11,26,0) 85%); animation: destello 1.5s ease-out forwards; }
 @keyframes destello { 0% { opacity: 0; transform: scale(.4); } 12% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.6); } }
 @media (prefers-reduced-motion: reduce) { body.destello::after { animation-duration: .01s; } }
+.extra.fijo { opacity: .45; cursor: not-allowed; }

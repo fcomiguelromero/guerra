@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=63';
-import { escena } from './monigotes.js?v=63';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=63';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=63';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=63';
-import { recortarFoto } from './recorte.js?v=63';
-import { icono, ILU } from './dibujos.js?v=63';
-import { frente, filaRezagados } from './graficos.js?v=63';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=64';
+import { escena } from './monigotes.js?v=64';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=64';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=64';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=64';
+import { recortarFoto } from './recorte.js?v=64';
+import { icono, ILU } from './dibujos.js?v=64';
+import { frente, filaRezagados } from './graficos.js?v=64';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -461,12 +461,17 @@ function paso3(p, previa) {
     `<section class="caja fila" style="gap:10px;align-items:center;padding:12px"><span class="oro">${icono(n.torneo ? 'cuadro' : p.ritmo === 'diaria' ? 'sol' : 'rayo', 26)}</span><p class="med" style="margin:0;color:#cdc8e6">${resumen}</p></section>`;
 }
 
+// Con la guerra en marcha sólo se pueden tocar estos (y los de parejas); el resto queda fijo desde la declaración.
+const EXTRAS_EN_MARCHA = ['proclamas', 'radio', 'condecoraciones', 'termometro', 'narrador'];
 function paso4(p, previa) {
+  const fijo = (k) => !previa && !EXTRAS_EN_MARCHA.includes(k);
   const claves = EXTRAS.map((e) => e[0]), on = claves.filter((k) => p.extras[k]).length, info = S.ui.extraInfo && EXTRAS.concat(EXTRAS_PAREJA).find((e) => e[0] === S.ui.extraInfo);
   return `<div class="fila entre"><p style="margin:0"><b class="bc teal" style="font-size:32px">${on}</b> <span class="t3">de ${claves.length} encendidos</span></p>
-      <button class="btn linea chico" data-a="todosExtras">${on === claves.length ? 'Apagar todos' : 'Encender todos'}</button></div>
+      ${previa ? `<button class="btn linea chico" data-a="todosExtras">${on === claves.length ? 'Apagar todos' : 'Encender todos'}</button>` : ''}</div>
+    ${previa ? '' : '<p class="peq t2" style="margin:0">Con la guerra en marcha puedes encender o apagar Proclamas, Radio Macuto, Condecoraciones, Termómetro y Narrador: cuentan desde ese momento. Los demás quedaron fijos al declararla (con candado).</p>'}
     <div class="extras-rejilla">${EXTRAS.map(([k]) => {
       const si = !!p.extras[k], [t, d] = CORTO_EXTRA[k];
+      if (fijo(k)) return `<button class="extra fijo ${si ? 'on' : ''}" aria-pressed="${si}" disabled title="Fijo desde la declaración"><span class="luz" aria-hidden="true"></span>${icono(ICONO_EXTRA[k], 32, 1.8)}<span class="bc">${t}</span><span class="peq">${icono('candado', 12)} ${si ? 'Encendido' : 'Apagado'}</span></button>`;
       return `<button class="extra ${si ? 'on' : ''}" aria-pressed="${si}" data-a="extra" data-v="${k}"><span class="luz" aria-hidden="true"></span>${icono(ICONO_EXTRA[k], 32, 1.8)}<span class="bc">${t}</span><span class="peq">${d}</span></button>`;
     }).join('')}</div>
     <section class="col g8 amor-plan">${escena('beso', 'El americano y el prusiano se besan sobre la trinchera', 96)}
