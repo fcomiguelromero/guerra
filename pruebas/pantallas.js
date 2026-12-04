@@ -75,6 +75,10 @@ const pulsa = async (p, texto) => { await p.getByRole('button', { name: texto, e
     // --- combatiente en el móvil: votar, retirada y repaso
     const j = await pagina(navegador, 390, 844, '#t=' + tok['Javier']);
     await foto(j, '04-batalla-movil');
+    // ¡Combate entre raros extremos!: se marca antes de votar y sigue marcado.
+    await j.locator('[data-a="raros"]').click();
+    await j.waitForSelector('[data-a="raros"][aria-pressed="true"]');
+    await foto(j, '04a-raros-extremos', true);
     await j.fill('#proclama', 'Porque tiene más cara de normal.');
     await j.locator('[data-a="votar"][data-v="a"]').click();
     await j.waitForSelector('#retirada');

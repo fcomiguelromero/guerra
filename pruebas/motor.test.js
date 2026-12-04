@@ -1141,6 +1141,45 @@ prueba('extras con la guerra en marcha: proclamas y radio se pueden encender; el
   assert.ok(Object.values(w.doc(id).votos).some((v) => JSON.stringify(v).includes('Ahora sí se puede.')), 'la proclama se guarda');
 });
 
+prueba('raros extremos: marca anónima, alerta en Radio Macuto, desfile y aviso al encenderlo en marcha', () => {
+  const w = mundo(61);
+  const id = crearGuerra(w, { nombres: NOMBRES.slice(0, 5) });
+  w.mando('guardarPlan', { guerra: id, plan: { extras: { raros: false } } });
+  const g = declarar(w, id);
+  const b = w.do('estado', { token: g.tok['María'] }).batallas.find((x) => x.mia);
+  w.falla('extra', () => w.do('raros', { token: g.tok['María'], batalla: b.id }));
+  const n0 = w.correos.length;
+  w.mando('guardarPlan', { guerra: id, plan: { extras: { raros: true } } });
+  const avisos = w.correos.slice(n0);
+  assert.ok(avisos.length >= 4 && avisos.every((m) => /raros extremos/.test(m.asunto)), 'aviso a la tropa al encenderlo');
+  w.mando('guardarPlan', { guerra: id, plan: { extras: { raros: false } } });
+  w.mando('guardarPlan', { guerra: id, plan: { extras: { raros: true } } });
+  assert.strictEqual(w.correos.length, n0 + avisos.length, 'el aviso no se repite');
+  // Dos votantes la marcan: alerta en la radio (sin nombres de quién marcó).
+  const quienes = NOMBRES.slice(0, 5).filter((n) => g.id[n] !== b.a && g.id[n] !== b.b);
+  let r = w.do('raros', { token: g.tok[quienes[0]], batalla: b.id });
+  assert.strictEqual(r.n, null, 'sin votar no ve cuántos más');
+  w.do('raros', { token: g.tok[quienes[1]], batalla: b.id });
+  const antena = w.do('estado', { token: g.tok[quienes[2]] }).radio.antena;
+  assert.ok(antena.some((p) => p.texto.includes(g.nombre[b.a]) && p.texto.includes(g.nombre[b.b])), 'Radio Macuto da la alerta');
+  assert.ok(!antena.some((p) => p.texto.includes(quienes[0]) || p.texto.includes(quienes[1])), 'sin delatar a nadie');
+  w.do('votar', { token: g.tok[quienes[0]], batalla: b.id, elegido: b.a });
+  const fila = w.do('estado', { token: g.tok[quienes[0]] }).batallas.find((x) => x.id === b.id);
+  assert.ok(fila.raros && fila.nRaros === 2);
+  w.do('raros', { token: g.tok[quienes[2]], batalla: b.id });
+  w.do('raros', { token: g.tok[quienes[2]], batalla: b.id, si: false });
+  assert.strictEqual(Object.keys(w.doc(id).raros[b.id]).length, 2, 'se puede desmarcar');
+  assert.strictEqual(w.doc(id).pullas.filter((p) => p.auto === 'raros').length, 1, 'una sola alerta por batalla');
+  // Al final, la batalla sale entre las imposibles del desfile.
+  NOMBRES.slice(0, 5).forEach((n) => votarTodo(w, g, n));
+  w.pasa(60000);
+  const est = w.do('estado', { token: g.tok['María'] });
+  assert.strictEqual(est.guerra.fase, 'terminada');
+  const doc = w.doc(id);
+  assert.ok(doc.resultado.raros.length === 1 && doc.resultado.raros[0].batalla === b.id && doc.resultado.raros[0].n === 2);
+  assert.ok(M.reglas.pasosDesfile(doc).some((p) => p.t === 'raros'), 'paso del desfile');
+});
+
 prueba('género: el motor y la app adivinan igual, y las frases cambian con él o ella', () => {
   const fuente = fs.readFileSync(path.join(__dirname, '..', 'app', 'genero.js'), 'utf8').replace(/^export /gm, '');
   const app = new Function(fuente + '; return { adivinarSexo, sexoDe, tituloPremio, medallaPremio };')();

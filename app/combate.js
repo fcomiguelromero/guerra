@@ -1,18 +1,18 @@
 // Pantallas del combatiente: batallas, alto el fuego, desfile, parte final, porra, ordenanzas y Radio Macuto.
-import { botonCartel } from './carteles.js?v=64';
-import { botonesCalendario } from './calendario.js?v=64';
-import { botonAlbum } from './album.js?v=64';
-import { icono, ILU, piezas } from './dibujos.js?v=64';
-import { escena } from './monigotes.js?v=64';
-import { campoBatalla, campoDescanso } from './fondo-batalla.js?v=64';
-import { enfadar, enamorar, corazonesFlotando } from './caras.js?v=64';
-import { fechaParte, garabato, clip, selloRedondo, portada } from './expediente.js?v=64';
-import { gen, tituloPremio } from './genero.js?v=64';
-import { tarjetaInstalar } from './instalar.js?v=64';
-import { frente, filaRezagados, confeti, mapaCampana, carrera, graficoPosiciones } from './graficos.js?v=64';
-import { nombreRonda, preferencia, tinte, silueta } from './base.js?v=64';
+import { botonCartel } from './carteles.js?v=65';
+import { botonesCalendario } from './calendario.js?v=65';
+import { botonAlbum } from './album.js?v=65';
+import { icono, ILU, piezas } from './dibujos.js?v=65';
+import { escena } from './monigotes.js?v=65';
+import { campoBatalla, campoDescanso } from './fondo-batalla.js?v=65';
+import { enfadar, enamorar, corazonesFlotando } from './caras.js?v=65';
+import { fechaParte, garabato, clip, selloRedondo, portada } from './expediente.js?v=65';
+import { gen, tituloPremio, sexoDe } from './genero.js?v=65';
+import { tarjetaInstalar } from './instalar.js?v=65';
+import { frente, filaRezagados, confeti, mapaCampana, carrera, graficoPosiciones } from './graficos.js?v=65';
+import { nombreRonda, preferencia, tinte, silueta } from './base.js?v=65';
 import { S, tras, llamar, encolar, refrescar, ahoraServidor, esc, tituloGuerra, plural, signo, ordinal, enumerar, porId, hace, duracion,
-  ico, carta, avatar, nombreDe, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar } from './base.js?v=64';
+  ico, carta, avatar, nombreDe, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar } from './base.js?v=65';
 
 const GRACIA = 10000;
 const gente = () => porId(S.est.gente);
@@ -139,6 +139,23 @@ const lateral = () => cajaRadio() + (S.est.guerra.fase === 'abierta' ? cajaConfl
 
 // ---------------------------------------------------------------- batallas (guerra abierta)
 
+// ¡Combate entre raros extremos!: marca anónima para cuando los dos son rarísimos. No sustituye al voto.
+function botonRaros(b, a, c) {
+  if (!S.est.guerra.extras.raros || !b.mia || S.est.guerra.fase !== 'abierta') return '';
+  const ellas = sexoDe(a) === 'm' && sexoDe(c) === 'm' ? 'las dos' : 'los dos';
+  const cuenta = b.voto && b.nRaros ? (b.raros ? (b.nRaros > 1 ? `Tú y ${plural(b.nRaros - 1, 'votante más', 'votantes más')} lo pensáis.` : 'De momento, sólo lo piensas tú.') : `${plural(b.nRaros, 'votante lo piensa', 'votantes lo piensan')}.`) : '';
+  return `<div class="col g4 raros-caja"><button class="btn raros ${b.raros ? 'on' : ''}" aria-pressed="${!!b.raros}" data-a="raros" data-v="${b.id}">${ico('raro', 18)}¡Combate entre raros extremos!</button>
+    <span class="peq t2 centro">${b.raros ? `Marcado: ${ellas} son rarísim${ellas === 'las dos' ? 'as' : 'os'}. Toca otra vez para quitarlo.` : 'Sin firma. Igual tienes que votar a uno.'}${cuenta ? ' ' + cuenta : ''}</span></div>`;
+}
+accion('raros', async (id) => {
+  const b = S.est.batallas.find((x) => x.id === Number(id));
+  if (!b) return;
+  const si = !b.raros;
+  b.raros = si; pintar();
+  try { const r = await llamar('raros', { batalla: b.id, si }, 2); b.raros = r.si; if (r.n != null) b.nRaros = r.n; pintar(); }
+  catch (err) { b.raros = !si; pintar(); aviso(err.message || 'No se ha podido marcar.'); }
+});
+
 function posicion() {
   const m = votables();
   if (S.ui.cursor == null || S.ui.cursor >= m.length) {
@@ -237,7 +254,7 @@ function pantallaAbierta() {
     <main class="col combate-main" style="flex:1;justify-content:center;gap:10px">
       ${b.casa ? `<span class="casa-marca">${ico('roto', 16)}Duelo doméstico: pareja contra pareja</span>` : ''}
       <div class="duelo anima entra-${S.ui.dir === -1 ? 'izq' : 'der'}" data-anim="duelo:${b.id}">${carta(a, conAmor(a, 1, Object.assign({ votar: b.voto ? '' : 'a', clase: b.voto === a.id ? '' : b.voto ? 'gris' + (recien && recien.id === b.id ? ' aparta-izq' : '') : '' }, recien && recien.id === b.id && b.voto === a.id ? { sello: 'Votado', selloClase: 'teal cae' } : {})))}${carta(c, conAmor(c, -1, Object.assign({ votar: b.voto ? '' : 'b', clase: 'izq' + (b.voto && b.voto !== c.id ? ' gris' + (recien && recien.id === b.id ? ' aparta-der' : '') : '') }, recien && recien.id === b.id && b.voto === c.id ? { sello: 'Votado', selloClase: 'teal cae' } : {})))}<div class="vs${b.casa ? ' casa' : ''}" aria-hidden="true">${b.casa ? '♥' : 'VS'}</div></div>
-      ${votada}${barraRetirada()}
+      ${votada}${botonRaros(b, a, c)}${barraRetirada()}
       ${S.ui.repaso ? '<button class="btn linea medio" data-a="repaso">Volver</button>' : ''}
     </main>${cajaConflicto('solo-movil')}`, { lateral: lateral() });
 }
@@ -436,7 +453,7 @@ accion('votarDuelo', async (id) => { await llamar('votarDuelo', { elegido: id },
 
 function etiquetaSiguiente(s) {
   if (!s) return 'Terminar el desfile';
-  return 'Siguiente: ' + ({ consejo: 'consejo de guerra', proclama: 'una proclama', condecoracion: 'condecoración', duelo: 'el duelo final', finalistas: 'los dos finalistas', campeon: 'revelar al campeón', parejas: 'en el amor y en la guerra', pregunta: 'campeón de la pregunta ' + s.k }[s.t] || ordinal(s.pos) + ' puesto');
+  return 'Siguiente: ' + ({ consejo: 'consejo de guerra', proclama: 'una proclama', condecoracion: 'condecoración', duelo: 'el duelo final', finalistas: 'los dos finalistas', campeon: 'revelar al campeón', parejas: 'en el amor y en la guerra', raros: 'las batallas imposibles', pregunta: 'campeón de la pregunta ' + s.k }[s.t] || ordinal(s.pos) + ' puesto');
 }
 export { etiquetaSiguiente, bloqueDuelo, listaPremios, detallePremio, TITULOS, textoBatallas, pantallaDesfile };
 
@@ -504,6 +521,12 @@ function pantallaDesfile(vista, ensayo) {
     centro = `<div class="bc oro centro" style="font-weight:800;font-size:32px;letter-spacing:.04em">${ordinal(a.pos)} puesto</div>
       ${carta(G[a.fila.id], { clase: 'sola', pie: `<div class="fila bc" style="padding:0 10px 12px;gap:10px;font-weight:700;font-size:16px;white-space:nowrap">${textoPuntos(a.fila)}<span class="t2">${textoBatallas(a.fila)}</span><span class="t2">${signo(a.fila.dif)}</span></div>` })}
       ${narrador(a.frase)}${a.guino ? `<p class="narrador guino">${ico('corazon', 18)}<span>${esc(a.guino)}</span></p>` : ''}`;
+  } else if (a.t === 'raros') {
+    centro = `<div class="col g4 centro"><span class="raros-ico">${ico('raro', 54)}</span><h2 class="enorme" style="font-size:34px">Las batallas imposibles</h2>
+        <span class="med t2">Combates entre raros extremos: los que más votantes marcaron, sin firma</span></div>
+      <ol class="col g12 lista-raros">${(a.raros || []).map((r, k) => `<li class="caja ${k ? '' : 'rosa'} fila" style="gap:10px;align-items:center;justify-content:center;flex-wrap:wrap">
+        ${avatar(G[r.a])}<strong>${esc(G[r.a].nombre)}</strong><span class="t2">contra</span>${avatar(G[r.b], 'rosa')}<strong>${esc(G[r.b].nombre)}</strong>
+        <span class="peq ${k ? 't2' : 'rosa'}" style="width:100%;text-align:center">${plural(r.n, 'votante', 'votantes')} de ${r.de} no ${r.n === 1 ? 'sabía' : 'sabían'} qué hacer</span></li>`).join('')}</ol>`;
   } else if (a.t === 'parejas') {
     centro = `<div class="col g4 centro">${escena('beso', 'El americano y el prusiano se besan sobre la trinchera', 150)}<h2 class="enorme" style="font-size:34px">En el amor y en la guerra</h2><span class="med t2">Lo que vuestros votos dicen de cada casa</span></div>${bloqueParejas(a.parejas, G)}`;
   } else if (a.t === 'proclama') {
@@ -629,6 +652,7 @@ function pantallaPublicada() {
     ${campeonesPregunta(r, G)}
     ${r.parejas ? `<section class="col g8"><div class="amor-cab">${escena('beso', 'El americano y el prusiano se besan sobre la trinchera', 110)}<h2 class="h2">En el amor y en la guerra</h2></div>${bloqueParejas(r.parejas, G)}</section>` : ''}
     ${curios.length ? `<section class="caja cafe" data-sello="VERIFICADO"><h2 class="h2">Curiosidades</h2>${curios.map((x) => `<p class="med">${x}</p>`).join('')}</section>` : ''}
+    ${r.raros && r.raros.length ? `<section class="caja rosa"><h2 class="h2">Las batallas imposibles</h2><p class="peq t2" style="margin:0">Combates entre raros extremos: los más marcados, sin firma.</p>${r.raros.map((x) => `<p class="med fila" style="gap:8px;align-items:center;flex-wrap:wrap">${avatar(G[x.a])}<strong>${esc(G[x.a].nombre)}</strong><span class="t2">contra</span>${avatar(G[x.b], 'rosa')}<strong>${esc(G[x.b].nombre)}</strong><span class="peq rosa">· ${x.n} de ${x.de}</span></p>`).join('')}</section>` : ''}
     ${r.proclamas.length ? `<section class="caja" data-sello="ANÓNIMO"><h2 class="h2">Proclamas anónimas</h2>${r.proclamas.map((p) => `<p class="med"><span class="t2">${esc(G[p.a].nombre)} contra ${esc(G[p.b].nombre)} · a ${esc(G[p.elegido].nombre)}</span><br><em>«${esc(p.texto)}»</em></p>`).join('')}</section>` : ''}
     </div>
     ${pie}</div>`,

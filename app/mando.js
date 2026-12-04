@@ -1,19 +1,20 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=64';
-import { escena } from './monigotes.js?v=64';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=64';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=64';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=64';
-import { recortarFoto } from './recorte.js?v=64';
-import { icono, ILU } from './dibujos.js?v=64';
-import { frente, filaRezagados } from './graficos.js?v=64';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=65';
+import { escena } from './monigotes.js?v=65';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=65';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=65';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=65';
+import { recortarFoto } from './recorte.js?v=65';
+import { icono, ILU } from './dibujos.js?v=65';
+import { frente, filaRezagados } from './graficos.js?v=65';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
   ['porra', 'La porra', 'Quién acierta el parte final'], ['espia', 'El espía', 'Descubrir un combate antes del desfile'],
   ['desfile', 'Desfile de la victoria', 'Revelación en directo, puesto a puesto'], ['proclamas', 'Proclamas anónimas', 'Motivos al votar, leídos sin firma'],
   ['condecoraciones', 'Condecoraciones', 'El más rebelde (vota contra la mayoría), el más borrego (vota con ella) y el más tardón'], ['radio', 'Radio Macuto', 'Pullas anónimas con censura'],
+  ['raros', 'Combate entre raros extremos', 'Un botón para marcar, sin firma, las batallas entre dos rarísimos: Radio Macuto da la alerta y las más marcadas salen en el desfile'],
   ['parte', 'Parte a mitad de contienda', 'Aviso con los rezagados, sin resultados'], ['corneta', 'Toque de corneta en el desfile', 'Suena en tu móvil'],
   ['termometro', 'Termómetro de la guerra', 'Tras votar, cada uno ve si va con la mayoría o contra ella, sin cifras'],
   ['narrador', 'Narrador del desfile', 'Una frase con retranca para cada puesto, según sus resultados'],
@@ -264,10 +265,10 @@ accion('ordMover', (v) => {
 // ---------------------------------------------------------------- el plan, por pasos
 const PASOS = [['casco', 'Guerra', 'La guerra'], ['tropa', 'Tropa', 'Combatientes'], ['reglas', 'Reglas', 'Reglas'], ['extras', 'Extras', 'Extras'],
   ['correo', 'Correo', 'Correo y presentación'], ['bandera', 'Revisar', 'Revisar y declarar']];
-const ICONO_EXTRA = { porra: 'porra', espia: 'espia', desfile: 'desfile', proclamas: 'proclama', condecoraciones: 'medalla', radio: 'radio', parte: 'parte',
+const ICONO_EXTRA = { porra: 'porra', espia: 'espia', desfile: 'desfile', proclamas: 'proclama', condecoraciones: 'medalla', radio: 'radio', raros: 'raro', parte: 'parte',
   corneta: 'corneta', termometro: 'termo', narrador: 'micro', apuestas: 'apuesta', duelo: 'roto', sincronia: 'sincro', lealtad: 'corazon', porraPareja: 'diana2', guinos: 'micro' };
 const CORTO_EXTRA = { porra: ['La porra', 'Adivinar el parte'], espia: ['El espía', 'Un chivatazo'], desfile: ['Desfile', 'El parte, en directo'],
-  proclamas: ['Proclamas', 'Razones sin firma'], condecoraciones: ['Medallas', 'Rebelde, borrego…'], radio: ['Radio Macuto', 'Pullas anónimas'],
+  proclamas: ['Proclamas', 'Razones sin firma'], condecoraciones: ['Medallas', 'Rebelde, borrego…'], radio: ['Radio Macuto', 'Pullas anónimas'], raros: ['Raros extremos', 'Batallas imposibles'],
   parte: ['Parte', 'A mitad de guerra'], corneta: ['Corneta', 'Suena en tu móvil'], termometro: ['Termómetro', '¿Con la mayoría?'],
   narrador: ['Narrador', 'Frases en el desfile'], apuestas: ['Batalla del día', 'Apuesta y adivino'],
   duelo: ['Duelo doméstico', 'Pareja contra pareja'], sincronia: ['Almas gemelas', '¿Votan igual?'], lealtad: ['¿Lealtad?', '¿Vota a su pareja?'],
@@ -462,13 +463,13 @@ function paso3(p, previa) {
 }
 
 // Con la guerra en marcha sólo se pueden tocar estos (y los de parejas); el resto queda fijo desde la declaración.
-const EXTRAS_EN_MARCHA = ['proclamas', 'radio', 'condecoraciones', 'termometro', 'narrador'];
+const EXTRAS_EN_MARCHA = ['proclamas', 'radio', 'raros', 'condecoraciones', 'termometro', 'narrador'];
 function paso4(p, previa) {
   const fijo = (k) => !previa && !EXTRAS_EN_MARCHA.includes(k);
   const claves = EXTRAS.map((e) => e[0]), on = claves.filter((k) => p.extras[k]).length, info = S.ui.extraInfo && EXTRAS.concat(EXTRAS_PAREJA).find((e) => e[0] === S.ui.extraInfo);
   return `<div class="fila entre"><p style="margin:0"><b class="bc teal" style="font-size:32px">${on}</b> <span class="t3">de ${claves.length} encendidos</span></p>
       ${previa ? `<button class="btn linea chico" data-a="todosExtras">${on === claves.length ? 'Apagar todos' : 'Encender todos'}</button>` : ''}</div>
-    ${previa ? '' : '<p class="peq t2" style="margin:0">Con la guerra en marcha puedes encender o apagar Proclamas, Radio Macuto, Condecoraciones, Termómetro y Narrador: cuentan desde ese momento. Los demás quedaron fijos al declararla (con candado).</p>'}
+    ${previa ? '' : '<p class="peq t2" style="margin:0">Con la guerra en marcha puedes encender o apagar Proclamas, Radio Macuto, Raros extremos, Condecoraciones, Termómetro y Narrador: cuentan desde ese momento. Al encender Raros extremos, la tropa recibe un correo explicándolo. Los demás quedaron fijos al declararla (con candado).</p>'}
     <div class="extras-rejilla">${EXTRAS.map(([k]) => {
       const si = !!p.extras[k], [t, d] = CORTO_EXTRA[k];
       if (fijo(k)) return `<button class="extra fijo ${si ? 'on' : ''}" aria-pressed="${si}" disabled title="Fijo desde la declaración"><span class="luz" aria-hidden="true"></span>${icono(ICONO_EXTRA[k], 32, 1.8)}<span class="bc">${t}</span><span class="peq">${icono('candado', 12)} ${si ? 'Encendido' : 'Apagado'}</span></button>`;
@@ -1026,7 +1027,7 @@ registrar('/informe', () => {
           <span class="col g4 crece"><em>«${esc(p.texto)}»</em><span class="peq t2">${nom(p.de)} · ${nom(bat[p.batalla].a)} contra ${nom(bat[p.batalla].b)} · a ${nom(p.elegido)}</span></span></div>`).join('')}</section>` : ''}
       ${(inf.pullas || []).length ? `<section class="caja rosa"><h2 class="h2">Radio Macuto</h2><p class="peq t2">Todas las pullas, con su autor. Los combatientes nunca verán de quién son.</p>
         ${inf.pullas.map((p) => `<div class="col g4" style="padding-top:8px;border-top:1px solid #2a2648"><em>«${esc(p.texto)}»</em>
-          <span class="peq t2">${G[p.de] ? nom(p.de) : 'Autor desconocido'} · ${new Date(p.ts).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · <span class="${p.estado === 'censurada' ? 'rosa' : p.estado === 'emitida' ? 'teal' : ''}">${{ emitida: 'En antena', censurada: 'Censurada', pendiente: 'Sin revisar' }[p.estado] || ''}</span></span></div>`).join('')}</section>` : ''}
+          <span class="peq t2">${G[p.de] ? nom(p.de) : p.auto ? 'Alerta automática de Radio Macuto' : 'Autor desconocido'} · ${new Date(p.ts).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · <span class="${p.estado === 'censurada' ? 'rosa' : p.estado === 'emitida' ? 'teal' : ''}">${{ emitida: 'En antena', censurada: 'Censurada', pendiente: 'Sin revisar' }[p.estado] || ''}</span></span></div>`).join('')}</section>` : ''}
     </div></div>`, { fondo: 'a', ancha: true });
 });
 accion('ofInforme', (n) => { S.ui.ofInforme = Number(n); pintar(); });
@@ -1098,6 +1099,7 @@ function resumenPaso(a, G) {
   if (a.t === 'consejo') return ['Consejo de guerra', G[a.id].nombre, gen(G[a.id], 'Desertor', 'Desertora')];
   if (a.t === 'puesto') return [ordinal(a.pos) + ' puesto', G[a.fila.id].nombre, plural(a.fila.pts, 'punto', 'puntos')];
   if (a.t === 'proclama') return ['Proclama anónima', a.n + ' de ' + a.de, ''];
+  if (a.t === 'raros') return ['Las batallas imposibles', plural((a.raros || []).length, 'batalla', 'batallas'), ''];
   if (a.t === 'parejas') return ['En el amor y en la guerra', plural((a.parejas && a.parejas.lista || []).length, 'pareja', 'parejas'), ''];
   if (a.t === 'condecoracion') return [tituloPremio(a.cual, G[a.id]), G[a.id].nombre, ''];
   if (a.t === 'pregunta') return ['Pregunta ' + a.k + ' de ' + a.de, G[a.id].nombre, plural(a.pts, 'punto', 'puntos')];

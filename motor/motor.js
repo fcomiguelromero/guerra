@@ -12,12 +12,12 @@ var MARGEN = 4000;           // holgura por la latencia de la red
 var DIA = 86400000;
 var DUELO_SEG = 60;
 var HORA_OFENSIVA = 9;     // con una ofensiva al día, la nueva se abre a las 9:00
-var EXTRAS = ['porra', 'espia', 'desfile', 'proclamas', 'condecoraciones', 'radio', 'parte', 'corneta', 'termometro', 'apuestas', 'narrador',
+var EXTRAS = ['porra', 'espia', 'desfile', 'proclamas', 'condecoraciones', 'radio', 'raros', 'parte', 'corneta', 'termometro', 'apuestas', 'narrador',
   'duelo', 'sincronia', 'lealtad', 'porraPareja', 'guinos'];
 // Extras de parejas: sólo cuentan si hay parejas marcadas, y se pueden cambiar hasta el desfile.
 var EXTRAS_PAREJA = ['duelo', 'sincronia', 'lealtad', 'porraPareja', 'guinos'];
 // Extras que se pueden encender o apagar con la guerra ya en marcha (hasta el desfile): cuentan desde ese momento.
-var EXTRAS_EN_MARCHA = ['proclamas', 'radio', 'condecoraciones', 'termometro', 'narrador'];
+var EXTRAS_EN_MARCHA = ['proclamas', 'radio', 'raros', 'condecoraciones', 'termometro', 'narrador'];
 var GRADOS = ['Recluta', 'Soldado', 'Cabo', 'Sargento', 'Alférez', 'Teniente', 'Capitán', 'Comandante', 'Coronel', 'General'];
 
 // ---------------------------------------------------------------- utilidades
@@ -508,7 +508,8 @@ function calcular(doc) {
     afinidad: afinidades(doc, rec),
     curiosidades: curiosidades(doc, rec),
     preguntas: porPregunta(doc, rec),
-    parejas: parejasDe(doc, rec, cl.tabla)
+    parejas: parejasDe(doc, rec, cl.tabla),
+    raros: doc.extras.raros ? rarosDe(doc) : []
   };
   if (res.apuestas.length && res.apuestas[0].n > 0) res.premios.adivino = { id: res.apuestas[0].id, n: res.apuestas[0].n, de: res.apuestas[0].de };
   if (doc.duelo && doc.duelo.cerrado) aplicarDuelo(doc, res);
@@ -634,6 +635,14 @@ function narrar(doc, r, propias) {
 
 // Orden del desfile: consejo de guerra, puestos de abajo arriba con proclamas intercaladas,
 // condecoraciones antes del podio, duelo final si hay empate y campeón.
+// Las batallas imposibles: las que más votantes marcaron como «combate entre raros extremos» (al menos dos marcas).
+function rarosDe(doc) {
+  var m = doc.raros || {};
+  return doc.batallas.map(function (b) {
+    var n = Object.keys(m[b.id] || {}).length, de = Object.keys(doc.votos[b.id] || {}).length;
+    return { batalla: b.id, a: b.a, b: b.b, n: n, de: de };
+  }).filter(function (x) { return x.n >= 2; }).sort(function (x, y) { return (y.n - x.n) || (y.n / (y.de || 1) - x.n / (x.de || 1)) || (x.batalla - y.batalla); }).slice(0, 3);
+}
 function pasosDesfile(doc) {
   var r = doc.resultado, pasos = [];
   r.desertores.forEach(function (d) { pasos.push({ t: 'consejo', id: d.id }); });
@@ -649,6 +658,7 @@ function pasosDesfile(doc) {
     else while (proclamas.length) pasos.push({ t: 'proclama', ref: proclamas.shift() });
   });
   premios.forEach(function (k) { pasos.push({ t: 'condecoracion', cual: k }); });
+  if (r.raros && r.raros.length) pasos.push({ t: 'raros' });
   if (r.parejas && r.parejas.lista.length) pasos.push({ t: 'parejas' });
   (r.preguntas || []).forEach(function (q) { pasos.push({ t: 'pregunta', k: q.k }); });
   podio.forEach(function (pos) { pasos.push({ t: 'puesto', pos: pos }); });
@@ -730,6 +740,7 @@ function ordenanzasAuto(doc) {
     (x.desfile ? ': el consejo de guerra leerá su sentencia en el desfile.' : '.') +
     ' A quien le falten pocos votos se le puede indultar: sigue en la guerra y sólo se pierden sus votos pendientes.' });
   lista.push({ t: 'Grados', x: 'Cada guerra que terminas te asciende un grado: soldado, cabo, sargento, alférez, teniente, capitán, comandante, coronel y, por fin, general. Tu grado luce en tu carta y en el escalafón. Desertar no asciende.' });
+  if (x.raros) lista.push({ t: 'Combate entre raros extremos', x: 'Si en una batalla los dos ' + (cosas ? 'contendientes' : 'combatientes') + ' te parecen rarísimos y elegir es casi imposible, pulsa «¡Combate entre raros extremos!». Igual tienes que votar a uno, pero la batalla queda marcada. Nadie sabe quién la marcó; cuando varios coinciden, Radio Macuto da la alerta, y las batallas más marcadas salen en el desfile como «Las batallas imposibles».' });
   if (x.radio) lista.push({ t: 'Radio Macuto', x: 'Durante la guerra puedes lanzar pullas anónimas por Radio Macuto: salen en antena sin firma. Antes de emitirlas, el alto mando revisa que nadie se pase de la raya.' });
   return lista;
 }
@@ -1228,7 +1239,7 @@ function crearMotor(env) {
     var r = doc.resultado;
     return {
       tabla: r.tabla, batallas: r.batallas, desertores: r.desertores, indultados: r.indultados,
-      porra: r.porra, premios: r.premios, curiosidades: r.curiosidades, empate: r.empate, duelo: r.duelo || null, apuestas: r.apuestas || [], preguntas: r.preguntas || [], parejas: r.parejas || null,
+      porra: r.porra, premios: r.premios, curiosidades: r.curiosidades, empate: r.empate, duelo: r.duelo || null, apuestas: r.apuestas || [], preguntas: r.preguntas || [], parejas: r.parejas || null, raros: r.raros || [],
       evolucion: evolucion(doc, r.tabla),
       proclamas: (doc.estrellas || []).map(function (ref) { return proclamaDe(doc, ref); }).filter(Boolean)
     };
@@ -1281,6 +1292,8 @@ function crearMotor(env) {
       Object.assign(actual, { pos: paso.pos, fila: fila[paso.pos], frase: narrador[fila[paso.pos].id] || '', guino: guinoPareja(doc, r, fila[paso.pos].id) });
     } else if (paso.t === 'parejas') {
       actual.parejas = r.parejas;
+    } else if (paso.t === 'raros') {
+      actual.raros = r.raros || [];
     } else if (paso.t === 'proclama') {
       Object.assign(actual, proclamaDe(doc, paso.ref) || {}, { n: paso.n, de: paso.de });
     } else if (paso.t === 'condecoracion') {
@@ -1352,6 +1365,8 @@ function crearMotor(env) {
           var sinApostar = doc.extras.apuestas && esDelDia(doc, b) && !((doc.apuestas || {})[yo.id] || {})[b.id];
           if (v && doc.extras.termometro && doc.fase === 'abierta' && t - v[1] > GRACIA + MARGEN && !sinApostar) fila.termo = termometro(doc, b, yo.id);
           if (v && doc.extras.termometro && sinApostar) fila.termoEspera = true;
+          // Combate entre raros extremos: si lo has marcado y, una vez votada, cuántos más lo piensan (antes no, para no influir).
+          if (doc.extras.raros) { var mr = (doc.raros || {})[b.id] || {}; fila.raros = !!mr[yo.id]; if (v) fila.nRaros = Object.keys(mr).length; }
         }
         if (esDelDia(doc, b)) { fila.delDia = true; if (doc.platos && doc.platos[b.of]) fila.motivo = doc.platos[b.of].motivo; if (yo && doc.apuestas && doc.apuestas[yo.id] && doc.apuestas[yo.id][b.id]) fila.apuesta = doc.apuestas[yo.id][b.id]; }
         return fila;
@@ -1478,7 +1493,7 @@ function crearMotor(env) {
       rev: doc.rev, guerra: vistaGuerra(doc), gente: genteOrdenada(doc).map(function (g) { return fichaPublica(doc, g); }),
       resultado: doc.resultado, votos: detalle, proclamas: proclamas,
       porras: doc.porras, espias: doc.espias || {}, duelo: doc.duelo || null,
-      pullas: (doc.pullas || []).map(function (x) { return { id: x.id, de: x.de, texto: x.texto, ts: x.ts, estado: x.estado }; })
+      pullas: (doc.pullas || []).map(function (x) { return { id: x.id, de: x.de, auto: x.auto || null, texto: x.texto, ts: x.ts, estado: x.estado }; })
     };
   });
 
@@ -1489,7 +1504,7 @@ function crearMotor(env) {
     return {
       nombre: doc.nombre, campo: doc.campo || '', pregunta: doc.pregunta, preguntas: preguntas(doc), premio: doc.premio || '', botin: doc.botin || '',
       modo: doc.modo, ritmo: doc.ritmo || 'golpe', formato: doc.formato || 'liga', puntuacion: doc.puntuacion, hora: HORA_OFENSIVA,
-      extras: { porra: !!x.porra, espia: !!x.espia, desfile: !!x.desfile, proclamas: !!x.proclamas, condecoraciones: !!x.condecoraciones, radio: !!x.radio, termometro: !!x.termometro, apuestas: !!x.apuestas, corneta: !!x.corneta, narrador: x.narrador !== false,
+      extras: { porra: !!x.porra, espia: !!x.espia, desfile: !!x.desfile, proclamas: !!x.proclamas, raros: !!x.raros, condecoraciones: !!x.condecoraciones, radio: !!x.radio, termometro: !!x.termometro, apuestas: !!x.apuestas, corneta: !!x.corneta, narrador: x.narrador !== false,
         parejas: hayParejas(doc) && !!(x.duelo || x.sincronia || x.lealtad || x.porraPareja || x.guinos) },
       firma: nombreMando(doc), pitch: doc.pitch || '', enMarcha: ['borrador', 'llamamiento'].indexOf(doc.fase) < 0
     };
@@ -1706,7 +1721,10 @@ function crearMotor(env) {
       var cambia = false;
       EXTRAS_PAREJA.forEach(function (k) { if (p.extras[k] != null && !!doc.extras[k] !== !!p.extras[k]) { doc.extras[k] = !!p.extras[k]; cambia = true; } });
       EXTRAS_EN_MARCHA.forEach(function (k) {
-        if (p.extras[k] != null && !!doc.extras[k] !== !!p.extras[k]) { doc.extras[k] = !!p.extras[k]; anotar(doc, 'mando', 'extra', k + (doc.extras[k] ? ' encendido' : ' apagado') + ' con la guerra en marcha'); }
+        if (p.extras[k] != null && !!doc.extras[k] !== !!p.extras[k]) {
+          doc.extras[k] = !!p.extras[k]; anotar(doc, 'mando', 'extra', k + (doc.extras[k] ? ' encendido' : ' apagado') + ' con la guerra en marcha');
+          if (k === 'raros' && doc.extras.raros && doc.fase === 'abierta' && !doc.rarosAnunciado) { doc.rarosAnunciado = ahora(); anunciarRaros(doc); }
+        }
       });
       if (cambia && p.extras.duelo != null) doc.parejasDesde = abiertas(doc, ahora());
     }
@@ -2257,6 +2275,62 @@ function crearMotor(env) {
   });
 
   // ------------------------------------------------------------ la guerra
+
+  // ---------------------------------------------------------------- combate entre raros extremos
+  var PULLAS_RAROS = [
+    'Alerta en las trincheras: en {a} contra {b} nadie sabe qué hacer. Ya van {n} votos de «raros extremos».',
+    'Última hora: {a} y {b}, declarados combate entre raros extremos por {n} votantes. Elegir es misión imposible.',
+    'Se busca a alguien normal en {a} contra {b}. Se ruega llamar a Radio Macuto: {n} votantes no lo encuentran.',
+    'Parte meteorológico: rareza extrema sobre la batalla {a} contra {b}. {n} votantes ya han pedido refuerzos.',
+    '¿{a} o {b}? {n} votantes se han rendido: combate entre raros extremos confirmado.'
+  ];
+  definir('raros', { escribe: true, quien: 'token' }, function (ctx, p) {
+    var doc = ctx.doc, yo = ctx.yo, t = ctx.ahora;
+    exigir(doc.extras.raros, 'extra', 'En esta guerra no hay combates entre raros extremos.');
+    exigir(doc.fase === 'abierta', 'fase', 'La guerra ya no admite marcas.');
+    exigir(yo.vota && yo.estado === 'activo', 'voto', 'No votas en esta guerra.');
+    var b = doc.batallas.filter(function (x) { return x.id === Number(p.batalla); })[0];
+    exigir(b, 'noexiste', 'Esa batalla no existe.');
+    exigir(puedeVotar(yo, b), 'propia', 'En tus propios combates no se marca.');
+    exigir(b.of <= abiertas(doc, t), 'cerrada', 'Esa ofensiva aún no se ha abierto.');
+    var todas = doc.raros || (doc.raros = {}), m = todas[b.id] || (todas[b.id] = {});
+    if (p.si === false) delete m[yo.id]; else m[yo.id] = t;
+    var n = Object.keys(m).length, umbral = votantes(doc).length >= 8 ? 3 : 2;
+    // Radio Macuto da la alerta una vez por batalla, sin nombres de quién marcó.
+    var avisadas = doc.rarosRadio || (doc.rarosRadio = {});
+    if (doc.extras.radio && n >= umbral && !avisadas[b.id]) {
+      avisadas[b.id] = t;
+      var G = porId(doc.gente), frase = PULLAS_RAROS[Math.floor(env.azar() * PULLAS_RAROS.length)];
+      doc.pullas.push({ id: 'r' + doc.sig++, de: null, auto: 'raros', texto: frase.replace('{a}', G[b.a].nombre).replace('{b}', G[b.b].nombre).replace('{n}', n), ts: t, estado: 'emitida', tsEmision: t });
+    }
+    anotar(doc, yo.nombre, 'raros', 'batalla ' + b.id + (p.si === false ? ' (desmarca)' : ''));
+    return { si: !!m[yo.id], n: votoDe(doc, b, yo.id) ? n : null };
+  });
+  // Aviso a la tropa cuando el alto mando enciende el extra con la guerra en marcha.
+  function anunciarRaros(doc) {
+    var enviados = 0, t = ahora();
+    votantes(doc).forEach(function (g) {
+      if (!g.correo || g.estado !== 'activo' || !g.token) return;
+      try {
+        env.correo({
+          para: g.correo, nombre: nombreMando(doc), asunto: doc.nombre + ': nueva arma en el frente, ¡combate entre raros extremos!',
+          html: marcoCorreo(doc, '<p style="margin:0 0 14px;font-size:19px;font-weight:bold">' + esc(g.nombre) + ', hay una nueva arma en el frente.</p>' +
+            '<p style="margin:0 0 14px">Desde hoy, en cada batalla tienes el botón <strong>«¡Combate entre raros extremos!»</strong>. Púlsalo cuando los dos te parezcan tan raros que elegir sea casi imposible.</p>' +
+            '<ul style="margin:0 0 16px;padding:0 0 0 20px"><li style="margin:0 0 6px">Igual tienes que votar a uno: la marca no sustituye al voto.</li>' +
+            '<li style="margin:0 0 6px">Es anónima: nadie sabe quién marcó qué. Después de votar verás cuántos más piensan lo mismo.</li>' +
+            (doc.extras.radio ? '<li style="margin:0 0 6px">Cuando varios coincidan, Radio Macuto dará la alerta.</li>' : '') +
+            '<li style="margin:0 0 6px">Las batallas más marcadas saldrán en el desfile como «Las batallas imposibles».</li>' +
+            '<li style="margin:0 0 6px">Sirve también para las batallas que ya has votado.</li></ul>' +
+            botonCorreo(enlacePersonal(g), 'Ir a las trincheras') + pieFirma(doc, true),
+            'Tu enlace es personal: no lo reenvíes.', { expediente: true, fondo: urlApp() + 'assets/correo-expediente.jpg', fecha: t, pestana: 'Circular', negociado: 'NEGOCIADO DE ARMAMENTO', titulo: 'Nueva arma: raros extremos', sello: 'Nueva arma', sello2: 'Con efecto inmediato' }),
+          texto: g.nombre + ', nueva arma en el frente: en cada batalla tienes el botón «¡Combate entre raros extremos!» para cuando los dos te parezcan rarísimos. Igual hay que votar a uno; es anónimo. ' + enlacePersonal(g)
+        });
+        enviados++;
+      } catch (e) { g.correoError = String(e && e.message || e).slice(0, 200); }
+    });
+    anotar(doc, 'mando', 'correo', 'Aviso del combate entre raros extremos: ' + enviados + ' correos');
+    return enviados;
+  }
 
   definir('votar', { escribe: true, quien: 'token' }, function (ctx, p) {
     var doc = ctx.doc, yo = ctx.yo, t = ctx.ahora;

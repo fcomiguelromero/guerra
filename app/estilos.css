@@ -795,3 +795,13 @@ body.destello::after { content: ''; position: fixed; inset: 0; z-index: 999; poi
 @keyframes destello { 0% { opacity: 0; transform: scale(.4); } 12% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.6); } }
 @media (prefers-reduced-motion: reduce) { body.destello::after { animation-duration: .01s; } }
 .extra.fijo { opacity: .45; cursor: not-allowed; }
+
+/* ================================================================ combate entre raros extremos */
+.raros-caja { align-items: center; margin-top: 2px; }
+.btn.raros { background: rgba(255,106,213,.08); border: 1.5px dashed rgba(255,106,213,.7); color: #ffb3ea; font-size: 15px; padding: 9px 16px; }
+.btn.raros svg { margin-right: 6px; }
+.btn.raros.on { background: linear-gradient(135deg, #ff6ad5, #8f7bff); border: 1.5px solid transparent; color: #140d22; box-shadow: 0 0 18px rgba(255,106,213,.4); animation: raros-tiembla .5s ease-out; }
+@keyframes raros-tiembla { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-3deg) scale(1.04); } 40% { transform: rotate(3deg); } 60% { transform: rotate(-2deg); } 80% { transform: rotate(1deg); } }
+@media (prefers-reduced-motion: reduce) { .btn.raros.on { animation: none; } }
+.raros-ico { color: #ff6ad5; display: inline-flex; justify-content: center; }
+.lista-raros { list-style: none; padding: 0; margin: 0; }

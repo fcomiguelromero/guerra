@@ -1,9 +1,9 @@
 // Presentación de la guerra: una página sólo para leer, que explica el juego y anima a participar.
 // Se abre con #p=ID.CLAVE. No tiene botones, ni cartas, ni nombres de nadie: quien quiera alistarse avisa al alto mando.
-import { S, llamar, esc, tituloGuerra, carta, marco, cargando, pintar, registrar, alEntrar } from './base.js?v=64';
-import { icono } from './dibujos.js?v=64';
-import { soldado, escena } from './monigotes.js?v=64';
-import { portada, garabato } from './expediente.js?v=64';
+import { S, llamar, esc, tituloGuerra, carta, marco, cargando, pintar, registrar, alEntrar } from './base.js?v=65';
+import { icono } from './dibujos.js?v=65';
+import { soldado, escena } from './monigotes.js?v=65';
+import { portada, garabato } from './expediente.js?v=65';
 
 alEntrar('/presentacion', async () => {
   S.ui.presDatos = null; S.ui.presError = null;
@@ -43,6 +43,7 @@ registrar('/presentacion', () => {
     x.porra ? ['porra', T, 'La porra', 'Adivina la clasificación final.', 'Ordena a todos del primero al último. Gana quien más se acerque' + (d.botin ? ', y se lleva el botín: ' + d.botin : '') + '.'] : null,
     x.radio ? ['radio', R, 'Radio Macuto', 'Pullas anónimas desde las trincheras.', ''] : null,
     x.espia ? ['espia', V, 'El espía', 'Descubre un combate antes que nadie.', 'Tiene un solo uso: elige bien el combate.'] : null,
+    x.raros ? ['raro', R, '¡Combate entre raros extremos!', 'Cuando los dos son rarísimos.', 'Márcalo sin firma. Si varios coincidís, Radio Macuto da la alerta; las más marcadas salen en el desfile.'] : null,
     x.proclamas ? ['proclama', O, 'Proclamas', 'Explica tu voto, sin firma.', 'Las mejores se leen al final, de forma anónima.'] : null,
     x.condecoraciones ? ['medalla', O, 'Medallas', 'Al rebelde, al borrego y al tardón.', ''] : null,
     x.apuestas ? ['apuesta', O, d.ritmo === 'diaria' ? 'La batalla del día' : 'La batalla estrella', 'Apuesta quién la gana.', 'En cada ofensiva hay una batalla elegida para todos. Quien más acierte se lleva el título de «El adivino».'] : null,
