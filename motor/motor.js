@@ -1330,6 +1330,7 @@ function crearMotor(env) {
       pullas: pend.map(function (p) { return { id: p.id, de: p.de, texto: p.texto, ts: p.ts }; }),
       emitidas: (doc.pullas || []).filter(function (p) { return p.estado === 'emitida'; }).length,
       proximaDiana: doc.fase === 'abierta' && d.activa ? (d.ultimo || doc.declarada) + d.cadaDias * DIA : null,
+      ultimaDiana: d.ultimoInforme || (d.ultimo ? { ts: d.ultimo } : null),
       correos: doc.gente.filter(function (g) { return g.vota; }).map(function (g) {
         var mios = (g.dispositivos || []).map(function (x) { return x.d; });
         var con = doc.gente.filter(function (o) { return o.id !== g.id && o.vota && (o.dispositivos || []).some(function (x) { return mios.indexOf(x.d) >= 0; }); })
@@ -2492,6 +2493,8 @@ function crearMotor(env) {
       } catch (e) { g.correoError = String(e && e.message || e).slice(0, 200); }
     });
     doc.diana.ultimo = t;
+    // Para el cuartel: cuándo sonó la última diana, a cuántos les llegó y si alguno falló.
+    doc.diana.ultimoInforme = { ts: t, rezagados: pr.rezagados.length, enviados: enviados, sinCorreo: pr.rezagados.filter(function (r) { return !gente[r.id].correo; }).length };
     anotar(doc, '', 'diana', enviados + ' toques');
     return enviados;
   }

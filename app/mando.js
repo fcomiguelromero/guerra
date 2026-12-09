@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=66';
-import { escena } from './monigotes.js?v=66';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=66';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=66';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=66';
-import { recortarFoto } from './recorte.js?v=66';
-import { icono, ILU } from './dibujos.js?v=66';
-import { frente, filaRezagados } from './graficos.js?v=66';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=67';
+import { escena } from './monigotes.js?v=67';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=67';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=67';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=67';
+import { recortarFoto } from './recorte.js?v=67';
+import { icono, ILU } from './dibujos.js?v=67';
+import { frente, filaRezagados } from './graficos.js?v=67';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -763,7 +763,8 @@ registrar('/cuartel', () => {
     ${abierta ? `<section class="caja"><div class="fila entre"><h2 class="h2">Rezagados</h2><span class="peq t2">${plural(pr.rezagados.length, 'persona', 'personas')}</span></div>
       ${pr.rezagados.length ? `${filaRezagados(pr.rezagados.map((r) => Object.assign({ nombre: G[r.id].nombre }, r)), (r) => avatar(G[r.id]))}
       <p class="peq t2">Encima de cada uno, las batallas que le faltan.</p>
-      <div class="fila entre"><span class="med t2">${m.proximaDiana ? 'Próximo toque de diana: ' + diaHora(m.proximaDiana) : 'Toque de diana automático desactivado'}</span><button class="btn chico" data-a="tocarDiana">Tocar diana</button></div>`
+      <div class="fila entre"><span class="med t2">${m.proximaDiana ? 'Próximo toque de diana: ' + diaHora(m.proximaDiana) : 'Toque de diana automático desactivado'}</span><button class="btn chico" data-a="tocarDiana">Tocar diana</button></div>
+      ${m.ultimaDiana ? `<p class="peq t2" style="margin:4px 0 0">Último toque: ${diaHora(m.ultimaDiana.ts)}${m.ultimaDiana.rezagados == null ? '' : m.ultimaDiana.rezagados === 0 ? ' · nadie iba con retraso, así que no salió ningún correo' : ` · ${plural(m.ultimaDiana.enviados, 'correo enviado', 'correos enviados')} a ${plural(m.ultimaDiana.rezagados, 'rezagado', 'rezagados')}${m.ultimaDiana.sinCorreo ? ` (${m.ultimaDiana.sinCorreo} sin correo)` : ''}${m.ultimaDiana.enviados < m.ultimaDiana.rezagados - (m.ultimaDiana.sinCorreo || 0) ? ' · alguno falló: revisa los correos de las cartas' : ''}`}</p>` : m.proximaDiana ? '<p class="peq t2" style="margin:4px 0 0">Aún no ha sonado ninguna diana en esta guerra.</p>' : ''}`
         : '<p class="med t2">Ya ha votado todo el mundo. La guerra se cierra sola en unos segundos.</p>'}</section>` : ''}
     ${abierta ? `<section class="caja"><h2 class="h2">Cartel de la guerra</h2><p class="med t2">Para el grupo de WhatsApp: todos los combatientes, el nombre de la guerra y la pregunta.</p>${botonCartel('guerra', ico('wasap') + 'Compartir el cartel')}</section>` : ''}
     ${fase === 'publicada' && !(e.duelo && !e.duelo.cerrado) ? `<section class="caja oro"><h2 class="h2">La victoria</h2><div class="fila" style="flex-wrap:wrap">${botonCartel('podio', ico('wasap') + 'Cartel de la victoria', 'btn oro medio crece')}${botonCartel('diploma', 'Cruz al mérito', 'btn linea medio crece')}</div></section>` : ''}
