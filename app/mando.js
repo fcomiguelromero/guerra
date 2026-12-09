@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=65';
-import { escena } from './monigotes.js?v=65';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=65';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=65';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=65';
-import { recortarFoto } from './recorte.js?v=65';
-import { icono, ILU } from './dibujos.js?v=65';
-import { frente, filaRezagados } from './graficos.js?v=65';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=66';
+import { escena } from './monigotes.js?v=66';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=66';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=66';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=66';
+import { recortarFoto } from './recorte.js?v=66';
+import { icono, ILU } from './dibujos.js?v=66';
+import { frente, filaRezagados } from './graficos.js?v=66';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [

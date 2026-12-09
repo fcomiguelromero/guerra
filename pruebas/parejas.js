@@ -132,6 +132,14 @@ const quieto = async (p) => { await p.waitForLoadState('networkidle'); await p.w
     if (fotos.length) await jm.waitForSelector('.cara-amor', { timeout: 20000 }).catch(() => {});
     await jm.waitForTimeout(1600);
     await foto(jm, '05b-batalla-movil');
+    // Tu carta: al tocar tu foto de arriba ves tu carta de combate como la ven los demás.
+    await jm.locator('[data-a="miCarta"]').click();
+    await jm.waitForSelector('#lupa .mi-carta .carta');
+    assert.ok(/así te ven en el frente/i.test(await jm.locator('#lupa').innerText()));
+    await jm.waitForTimeout(600); await foto(jm, '05c-tu-carta');
+    await jm.locator('#lupa [data-a="miMedallero"]').click();
+    await jm.waitForFunction(() => location.hash.includes('/cronicas') && !document.getElementById('lupa'));
+    await jm.goBack(); await jm.waitForTimeout(500);
     // Rosa coge por error la carta de Elena en el enlace general (desde su móvil) y vota con ella.
     const gid = tok['Elena'].split('.')[0], cid = est0.gente.find((x) => x.nombre === 'Elena').id;
     await api('liberarCarta', { mando: 'mando-local', guerra: gid, id: cid });

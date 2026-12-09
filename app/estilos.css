@@ -805,3 +805,11 @@ body.destello::after { content: ''; position: fixed; inset: 0; z-index: 999; poi
 @media (prefers-reduced-motion: reduce) { .btn.raros.on { animation: none; } }
 .raros-ico { color: #ff6ad5; display: inline-flex; justify-content: center; }
 .lista-raros { list-style: none; padding: 0; margin: 0; }
+
+/* ================================================================ tu carta: «Así te ven en el frente» */
+.yo-movil .yo-foto { box-shadow: 0 0 0 2px var(--teal), 0 0 0 5px rgba(255,106,213,.35), 0 0 18px rgba(94,240,208,.45); animation: yo-brillo 3.2s ease-in-out infinite; }
+@keyframes yo-brillo { 0%, 100% { box-shadow: 0 0 0 2px var(--teal), 0 0 0 5px rgba(255,106,213,.25), 0 0 12px rgba(94,240,208,.3); } 50% { box-shadow: 0 0 0 2px var(--teal), 0 0 0 6px rgba(255,106,213,.5), 0 0 22px rgba(94,240,208,.6); } }
+@media (prefers-reduced-motion: reduce) { .yo-movil .yo-foto { animation: none; } }
+.mi-carta { width: min(270px, 76vw); align-items: stretch; cursor: default; animation: lupaEntra .2s ease-out; }
+.mi-carta .sobre { color: var(--teal); }
+.mi-carta-marco .carta { width: 100%; }

@@ -1,6 +1,6 @@
 // Cimientos de las pantallas: conexión con el motor, memoria local, piezas comunes y pintado.
-import { ICONOS as FAMILIA } from './dibujos.js?v=65';
-import { API } from './config.js?v=65';
+import { ICONOS as FAMILIA } from './dibujos.js?v=66';
+import { API } from './config.js?v=66';
 
 const mem = {
   leer(k, d) { try { const v = localStorage.getItem('gn.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -217,7 +217,11 @@ export function avatar(g, clase = '', tu = false) {
 const RUTAS_LUPA = /^\/(porra|cronicas)/;
 function cerrarLupa() { const v = document.getElementById('lupa'); if (v) { v.remove(); if (cerrarLupa.antes) cerrarLupa.antes.focus && cerrarLupa.antes.focus(); } }
 document.addEventListener('click', (ev) => {
-  if (ev.target.closest && ev.target.closest('#lupa')) { ev.preventDefault(); cerrarLupa(); return; }
+  if (ev.target.closest && ev.target.closest('#lupa')) {
+    // Un botón dentro (p. ej., «Ver tu medallero») cierra la lupa y sigue su camino; cualquier otro toque sólo la cierra.
+    if (!ev.target.closest('[data-a]')) ev.preventDefault();
+    cerrarLupa(); return;
+  }
   const av = ev.target.closest && ev.target.closest('.avatar[data-nombre]');
   if (!av || !RUTAS_LUPA.test(S.ruta || '')) return;
   ev.preventDefault(); ev.stopPropagation();
@@ -268,8 +272,8 @@ function fichaPropia(o) {
   return {
     lateral: `<button class="yo-lateral" data-a="miMedallero" aria-label="Tu ficha: ${esc(g.nombre)}, ${GRADOS[gr]}. Abrir tu medallero">${cara(76)}
       <strong class="bc">${esc(g.nombre)}</strong>${grado}${g.frase ? `<em>«${esc(g.frase)}»</em>` : ''}<span class="peq teal">Tu medallero ›</span></button>`,
-    movil: `<button class="yo-movil solo-movil" data-a="miMedallero" aria-label="Tu ficha: ${esc(g.nombre)}, ${GRADOS[gr]}. Abrir tu medallero">${cara(40)}
-      <span class="col" style="gap:2px;min-width:0;text-align:left"><strong class="bc">${esc(g.nombre)}</strong>${grado}</span><span class="peq teal" style="margin-left:auto">Tu medallero ›</span></button>`
+    movil: `<button class="yo-movil solo-movil" data-a="miCarta" aria-label="Tu carta: ${esc(g.nombre)}, ${GRADOS[gr]}. Ver cómo te ven los demás">${cara(56)}
+      <span class="col" style="gap:2px;min-width:0;text-align:left"><strong class="bc">${esc(g.nombre)}</strong>${grado}</span><span class="peq teal" style="margin-left:auto">Tu carta ›</span></button>`
   };
 }
 export function cargando(texto = 'Cargando') { return `<div class="cargando" role="status">${esc(texto)}…</div>`; }
@@ -319,6 +323,21 @@ export function aviso(texto, bien) {
 }
 export function mostrarError(err) { console.error(err); aviso(err && err.message ? err.message : 'Algo ha fallado.'); }
 
+// «Así te ven en el frente»: tu carta de combate en grande, tal como la ven los demás en las batallas.
+accion('miCarta', () => {
+  const g = (S.est && S.est.gente || []).find((x) => x.id === S.est.yo.id);
+  if (!g) return;
+  cerrarLupa(); cerrarLupa.antes = document.activeElement;
+  const v = document.createElement('div');
+  v.id = 'lupa'; v.className = 'lupa'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Tu carta de combate');
+  v.innerHTML = `<div class="mi-carta col g12"><span class="sobre centro">Así te ven en el frente</span>
+      <div class="mi-carta-marco">${carta(Object.assign({}, g, { grado: S.est.yo.grado || g.grado || 0 }))}</div>
+      <span class="peq t2 centro">Es la carta que ven los demás cuando te toca combatir.</span>
+      <button class="btn linea medio" data-a="miMedallero">Ver tu medallero ›</button></div>
+    <button class="cuadro lupa-cerrar" aria-label="Cerrar tu carta">${ico('equis')}</button>`;
+  document.body.appendChild(v);
+  v.querySelector('.lupa-cerrar').focus();
+});
 accion('ir', (ruta) => ir(ruta));
 accion('recargar', () => location.reload());
 accion('cerrarVelo', () => { S.velo = ''; pintar(); });
