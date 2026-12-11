@@ -72,6 +72,26 @@ const pulsa = async (p, texto) => { await p.getByRole('button', { name: texto, e
     correos.forEach((c) => { tok[NOMBRES.find((n) => c.para.startsWith(n.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')))] = /#t=([\w.]+)/.exec(c.html)[1]; });
     fs.writeFileSync(path.join(SALIDA, 'correo.html'), correos[0].html);
 
+    // --- despacho de guerra: el alto mando marca a quién y redacta el comunicado
+    await pulsa(m, 'Redactar un despacho');
+    await m.locator('[data-a="despachoTodos"][data-v="todos"]').click();
+    await m.locator('[data-a="despachoMarcar"]').first().click();   // desmarca a uno
+    await m.fill('#dp-asunto', 'Recordatorio de las ordenanzas');
+    await m.fill('#dp-texto', 'Se le recuerda la ordenanza número 3.\nSiga combatiendo con honor, {soldado} {nombre}.');
+    await m.locator('[data-a="despachoSello"][data-v="Aviso"]').click();
+    assert.strictEqual(await m.locator('#dp-asunto').inputValue(), 'Recordatorio de las ordenanzas', 'el asunto sigue tras repintar');
+    await foto(m, '03b-despacho');
+    await m.locator('#dp-texto').scrollIntoViewIfNeeded(); await foto(m, '03b-despacho-2');
+    await m.locator('[data-a="despachoEnviar"]').click(); await m.waitForTimeout(150);
+    await m.locator('[data-a="despachoEnviar"]').click(); await m.waitForLoadState('networkidle'); await m.waitForTimeout(300);
+    const tras = (await api('_prueba', {})).correos.slice(6);
+    assert.strictEqual(tras.length, 4, 'despacho a los 4 marcados (el alto mando no se cuenta)');
+    assert.ok(tras.every((c) => /^Despacho de guerra: Recordatorio/.test(c.asunto) && c.html.includes('Sólo para sus ojos')));
+    fs.writeFileSync(path.join(SALIDA, 'correo-despacho.html'), tras[0].html);
+    await m.locator('text=Despachos enviados').click();
+    assert.ok(await m.locator('text=Este registro sólo lo ves tú').isVisible());
+    await foto(m, '03c-despacho-registro', true);
+
     // --- combatiente en el móvil: votar, retirada y repaso
     const j = await pagina(navegador, 390, 844, '#t=' + tok['Javier']);
     await foto(j, '04-batalla-movil');

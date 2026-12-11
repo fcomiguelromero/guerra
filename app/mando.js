@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=67';
-import { escena } from './monigotes.js?v=67';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=67';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=67';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=67';
-import { recortarFoto } from './recorte.js?v=67';
-import { icono, ILU } from './dibujos.js?v=67';
-import { frente, filaRezagados } from './graficos.js?v=67';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=68';
+import { escena } from './monigotes.js?v=68';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=68';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=68';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=68';
+import { recortarFoto } from './recorte.js?v=68';
+import { icono, ILU } from './dibujos.js?v=68';
+import { frente, filaRezagados } from './graficos.js?v=68';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -773,6 +773,7 @@ registrar('/cuartel', () => {
       ${m.dobles ? `<div class="caja rosa aviso-cambiada med" style="gap:6px"><strong>Duelos dobles por delante.</strong> En las ofensivas que aún no se han abierto hay ${plural(m.dobles.n, 'combate', 'combates')} de más: alguien combate dos veces el mismo día. Se pueden repartir de nuevo sin dobles; la guerra pasaría de ${m.dobles.ahora} a ${m.dobles.ofensivas} ofensivas${m.dobles.ultima ? ` y la última se abriría el ${diaLargo(m.dobles.ultima)}` : ''}. Las que ya están abiertas no se tocan.
         <button class="btn medio" style="margin-top:10px" data-a="quitarDobles">${S.ui.confirmarDobles ? `Sí, alargar a ${m.dobles.ofensivas} ofensivas` : 'Quitar los duelos dobles'}</button></div>` : ''}
       <button class="btn linea medio" data-a="abrirRefuerzo">${ico('mas')}Incorporar a un combatiente</button></section>${hojaRefuerzo(e)}` : ''}
+    ${seccionDespacho(e)}
     <section class="caja"><h2 class="h2">Enlaces y cartas</h2>
       <p class="med t2">Enlace general: quien lo abra elige su carta. Sirve para quien no encuentre su correo.</p>
       <div class="fila" style="flex-wrap:wrap"><a class="btn medio linea crece" target="_blank" rel="noopener" href="${wasap(`${e.guerra.nombre}: entra, toca tu carta y a votar. ${general}`)}">${ico('wasap')}Enviar por WhatsApp</a><button class="btn linea medio" data-a="copiar" data-v="${esc(general)}">${ico('copiar')}Copiar</button></div>
@@ -813,6 +814,71 @@ accion('moderar', async (v) => {
 accion('tocarDiana', async () => { const r = await llamar('tocarDiana'); await refrescar(true); aviso(`Diana tocada: ${plural(r.enviados, 'correo', 'correos')}.`, true); });
 accion('reenviar', async (id) => { await llamar('reenviarOrden', { id }); aviso('Orden de movilización reenviada.', true); });
 // ---------------------------------------------------------------- refuerzos: alguien que se incorpora con la guerra empezada
+// Despacho de guerra: comunicado por correo, con estilo de expediente, a los combatientes que marque el alto mando.
+const fechaCorta = (ts) => new Date(ts).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function seccionDespacho(e) {
+  const D = e.mando && e.mando.despacho;
+  if (!D) return '';
+  const G = porId(e.gente), reg = D.registro || [];
+  return `<section class="caja"><div class="fila entre"><h2 class="h2">Despachos de guerra</h2>${reg.length ? `<span class="peq t2">${plural(reg.length, 'enviado', 'enviados')}</span>` : ''}</div>
+    <p class="med t2">Un comunicado por correo, con sello de «Sólo para sus ojos», a los combatientes que elijas: para recordar una regla, dar un aviso o felicitar a alguien. A cada uno le llega el suyo, con su nombre.</p>
+    <button class="btn linea medio" data-a="abrirDespacho">${ico('sobre')}Redactar un despacho</button>
+    ${reg.length ? `<details><summary class="med teal" style="cursor:pointer">Despachos enviados</summary><ul class="col" style="margin-top:8px;gap:10px">${reg.map((r) => `<li class="col" style="gap:2px">
+      <span class="med"><strong>${esc(r.asunto)}</strong>${r.sello ? ` <span class="t2">· ${esc(r.sello)}</span>` : ''}</span>
+      <span class="peq t2">${fechaCorta(r.ts)} · ${plural(r.enviados, 'correo', 'correos')} · para ${esc(enumerar(r.para.map((id) => (G[id] ? G[id].nombre : '¿?'))))}</span>
+      ${(r.sinCorreo || []).length ? `<span class="peq rosa">Sin correo: ${esc(enumerar(r.sinCorreo))}</span>` : ''}${(r.fallos || []).length ? `<span class="peq rosa">No se pudo enviar a ${esc(enumerar(r.fallos))}</span>` : ''}</li>`).join('')}</ul>
+      <p class="peq t2">Este registro sólo lo ves tú.</p></details>` : ''}</section>${hojaDespacho(e)}`;
+}
+function hojaDespacho(e) {
+  const H = S.ui.despacho, D = e.mando && e.mando.despacho;
+  if (!H || !D) return '';
+  const G = porId(e.gente), marcados = D.gente.filter((x) => H.ids[x.id]), sinCorreo = marcados.filter((x) => !x.correo);
+  const rez = new Set(((e.progreso && e.progreso.rezagados) || []).map((r) => r.id));
+  const n = marcados.length - sinCorreo.length;
+  return `<div class="hoja-fondo" data-a="cerrarDespacho" aria-hidden="true"></div>
+    <section class="hoja" role="dialog" aria-modal="true" aria-label="Redactar un despacho de guerra"><span class="hoja-asa" aria-hidden="true"></span>
+      <h2 class="h2">Despacho de guerra</h2>
+      <div class="col g4"><span class="etiqueta">Destinatarios</span>
+        <div class="fila" style="flex-wrap:wrap;gap:6px"><button class="btn chico linea" data-a="despachoTodos" data-v="todos">Todos</button><button class="btn chico linea" data-a="despachoTodos" data-v="ninguno">Ninguno</button>${e.guerra.fase === 'abierta' && rez.size ? '<button class="btn chico linea" data-a="despachoTodos" data-v="rezagados">Los que faltan por votar</button>' : ''}</div>
+        <div class="fila" id="dp-gente" style="flex-wrap:wrap;gap:6px">${D.gente.map((x) => `<button class="chip-vet ${H.ids[x.id] ? 'sel' : ''}" data-a="despachoMarcar" data-v="${esc(x.id)}" aria-pressed="${!!H.ids[x.id]}">${H.ids[x.id] ? '✓ ' : ''}${esc(G[x.id] ? G[x.id].nombre : '')}${x.correo ? '' : ' <span class="t2">(sin correo)</span>'}</button>`).join('')}</div>
+        <span class="peq t2">${marcados.length ? `${plural(marcados.length, 'combatiente marcado', 'combatientes marcados')} de ${D.gente.length}${sinCorreo.length ? ` · ${esc(enumerar(sinCorreo.map((x) => G[x.id].nombre)))} no ${sinCorreo.length === 1 ? 'tiene' : 'tienen'} correo` : ''}` : 'Marca al menos a un combatiente.'}</span></div>
+      <label class="campo"><span>Asunto</span><input class="entrada" id="dp-asunto" maxlength="120" data-m="despacho.asunto" value="${esc(H.asunto)}" placeholder="Recordatorio de las ordenanzas" autocomplete="off"></label>
+      <div class="col g4"><span class="etiqueta">Sello de color (el rojo, «Sólo para sus ojos», va siempre)</span><div class="fila" id="dp-sello" role="group" style="flex-wrap:wrap;gap:6px">${D.sellos.concat(['']).map((k) => `<button class="chip-vet ${H.sello === k ? 'sel' : ''}" data-a="despachoSello" data-v="${esc(k)}" aria-pressed="${H.sello === k}">${k ? esc(k) : 'Sin segundo sello'}</button>`).join('')}</div></div>
+      <label class="campo"><span>Comunicado</span><textarea id="dp-texto" maxlength="3000" rows="7" data-m="despacho.texto" placeholder="Se le recuerda la ordenanza número 3: cada cual vota en conciencia y en secreto.">${esc(H.texto)}</textarea></label>
+      <p class="peq t2" style="margin:0">Empieza solo con «Combatiente Nombre:» y termina con tu firma. Comodines: <strong>{nombre}</strong> pone el nombre de cada uno; <strong>{soldado}</strong> sale «soldado» o «soldada»; <strong>{el}</strong> sale «él» o «ella». Cada salto de línea es un párrafo.</p>
+      <label class="fila" style="gap:8px;align-items:center"><input type="checkbox" data-c="despachoBoton" ${H.boton ? 'checked' : ''}><span class="med">Añadir el botón «Volver a la guerra» con su enlace personal</span></label>
+      <p class="peq t2" style="margin:0">Cada despacho gasta un correo por destinatario del cupo diario de Gmail.</p>
+      <div class="fila" style="gap:8px;flex-wrap:wrap"><button class="btn linea medio crece" data-a="despachoPrueba" ${marcados.length ? '' : 'disabled'}>Mandármelo a mí</button>
+        <button class="btn medio crece ${H.confirmar ? 'oro' : ''}" data-a="despachoEnviar" ${n ? '' : 'disabled'}>${H.confirmar ? `Confirmar: enviar a ${n === 1 ? esc(G[marcados.find((x) => x.correo).id].nombre) : n}` : `Enviar a ${n === 1 ? esc(G[marcados.find((x) => x.correo).id].nombre) : plural(n, 'combatiente', 'combatientes')}`}</button></div>
+      <button class="btn chico linea" style="align-self:center" data-a="cerrarDespacho">Cancelar</button></section>`;
+}
+const datosDespacho = () => { const H = S.ui.despacho; return { ids: Object.keys(H.ids).filter((k) => H.ids[k]), asunto: (H.asunto || '').trim(), texto: (H.texto || '').trim(), sello: H.sello, boton: H.boton }; };
+const faltaDespacho = (d) => (!d.ids.length ? 'Marca al menos a un combatiente.' : !d.asunto ? 'Falta el asunto.' : !d.texto ? 'Falta el comunicado.' : '');
+accion('abrirDespacho', () => { S.ui.despacho = { ids: {}, asunto: '', texto: '', sello: 'Recordatorio', boton: true }; pintar(); });
+accion('cerrarDespacho', () => { S.ui.despacho = null; pintar(); });
+accion('despachoMarcar', (id) => { const H = S.ui.despacho; H.ids[id] = !H.ids[id]; H.confirmar = false; pintar(); });
+accion('despachoTodos', (v) => {
+  const H = S.ui.despacho, rez = new Set(((S.est.progreso && S.est.progreso.rezagados) || []).map((r) => r.id));
+  H.ids = {}; S.est.mando.despacho.gente.forEach((x) => { if (v === 'todos' || (v === 'rezagados' && rez.has(x.id))) H.ids[x.id] = true; });
+  H.confirmar = false; pintar();
+});
+accion('despachoSello', (k) => { S.ui.despacho.sello = k; pintar(); });
+accion('despachoBoton', (v, el) => { S.ui.despacho.boton = el.checked; });
+accion('despachoPrueba', async () => {
+  const d = datosDespacho(), falta = faltaDespacho(d);
+  if (falta) { aviso(falta); return; }
+  const r = await llamar('despacho', Object.assign(d, { prueba: true }));
+  aviso(`Prueba enviada a tu correo, tal como la recibiría ${r.como}.`, true);
+});
+accion('despachoEnviar', async () => {
+  const H = S.ui.despacho, d = datosDespacho(), falta = faltaDespacho(d);
+  if (falta) { aviso(falta); return; }
+  if (!H.confirmar) { H.confirmar = true; pintar(); aviso('Pulsa otra vez para confirmar el envío.'); return; }
+  const r = await llamar('despacho', d);
+  S.ui.despacho = null;
+  await refrescar(true);
+  aviso(`Despacho enviado: ${plural(r.enviados, 'correo', 'correos')}.${r.sinCorreo.length ? ` Sin correo: ${enumerar(r.sinCorreo)}.` : ''}${r.fallos.length ? ` No se pudo enviar a ${enumerar(r.fallos)}.` : ''}`, true);
+});
 function hojaRefuerzo(e) {
   const R = S.ui.refuerzo;
   if (!R) return '';

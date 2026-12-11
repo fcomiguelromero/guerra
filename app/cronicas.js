@@ -1,9 +1,9 @@
 // Crónicas: guerras jugadas, escalafón acumulado por guerra y medallero personal con el grado.
-import { tiraAfloja, anillo, casillasRacha, vitrina, cuenta, graficoPosiciones } from './graficos.js?v=67';
+import { tiraAfloja, anillo, casillasRacha, vitrina, cuenta, graficoPosiciones } from './graficos.js?v=68';
 import { S, llamar, esc, plural, signo, ordinal, enumerar, porId, fecha, insignia, GRADOS, marco, cargando, pintar,
-  registrar, accion, alEntrar, pedirFotos, ir, tinte } from './base.js?v=67';
-import { portada } from './expediente.js?v=67';
-import { gen, tituloPremio, medallaPremio } from './genero.js?v=67';
+  registrar, accion, alEntrar, pedirFotos, ir, tinte } from './base.js?v=68';
+import { portada } from './expediente.js?v=68';
+import { gen, tituloPremio, medallaPremio } from './genero.js?v=68';
 
 const CORTO = { rebelde: 'El más rebelde', borrego: 'El más borrego', tardon: 'El más tardón', adivino: 'El adivino' };
 function detalle(p) {

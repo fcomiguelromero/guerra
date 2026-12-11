@@ -1331,6 +1331,8 @@ function crearMotor(env) {
       emitidas: (doc.pullas || []).filter(function (p) { return p.estado === 'emitida'; }).length,
       proximaDiana: doc.fase === 'abierta' && d.activa ? (d.ultimo || doc.declarada) + d.cadaDias * DIA : null,
       ultimaDiana: d.ultimoInforme || (d.ultimo ? { ts: d.ultimo } : null),
+      // Despachos de guerra: a quién se pueden mandar y los últimos enviados.
+      despacho: { gente: despachables(doc).map(function (g) { return { id: g.id, correo: !!g.correo }; }), sellos: SELLOS_DESPACHO, registro: doc.despachos || [] },
       correos: doc.gente.filter(function (g) { return g.vota; }).map(function (g) {
         var mios = (g.dispositivos || []).map(function (x) { return x.d; });
         var con = doc.gente.filter(function (o) { return o.id !== g.id && o.vota && (o.dispositivos || []).some(function (x) { return mios.indexOf(x.d) >= 0; }); })
@@ -2498,6 +2500,55 @@ function crearMotor(env) {
     anotar(doc, '', 'diana', enviados + ' toques');
     return enviados;
   }
+
+  // Despacho de guerra: comunicado del alto mando por correo a los combatientes que elija, con estilo de expediente.
+  // Comodines: {nombre}, {soldado} (soldado/soldada) y {el} (él/ella). Con «prueba» sólo le llega al alto mando, personalizado como el primero.
+  var SELLOS_DESPACHO = ['Recordatorio', 'Aviso', 'Advertencia', 'Felicitación', 'Orden directa'];
+  function despachables(doc) { return doc.gente.filter(function (g) { return !g.mando && g.estado !== 'expulsado' && (g.vota || g.combate); }); }
+  function componerDespacho(doc, g, d, para) {
+    var ella = sexoDe(g) === 'm';
+    var sus = function (t) { return t.replace(/\{nombre\}/gi, g.nombre).replace(/\{soldado\}/gi, ella ? 'soldada' : 'soldado').replace(/\{el\}/gi, ella ? 'ella' : 'él'); };
+    var asunto = sus(d.asunto), texto = sus(d.texto);
+    var cuerpo = '<p style="margin:0 0 6px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#6b5d43">Asunto: ' + esc(asunto) + '</p>' +
+      '<p style="margin:0 0 14px;font-size:19px;font-weight:bold">Combatiente ' + esc(g.nombre) + ':</p>' + parrafos(texto) +
+      (d.boton && g.token ? botonCorreo(enlacePersonal(g), 'Volver a la guerra') : '') + pieFirma(doc, true);
+    return {
+      para: para, nombre: nombreMando(doc), asunto: (d.prueba ? '[Prueba] ' : '') + 'Despacho de guerra: ' + asunto,
+      html: marcoCorreo(doc, cuerpo, 'Despacho personal y reservado. Destrúyase después de leído (o no: es un correo).',
+        { expediente: true, fondo: urlApp() + 'assets/correo-expediente.jpg', fecha: ahora(), pestana: 'Despacho', negociado: 'GABINETE DEL ALTO MANDO', titulo: 'Despacho de guerra', sello: 'Sólo para sus ojos', sello2: d.sello || '' }),
+      texto: 'DESPACHO DE GUERRA · SÓLO PARA SUS OJOS\n\nAsunto: ' + asunto + '\n\nCombatiente ' + g.nombre + ':\n\n' + texto +
+        (d.boton && g.token ? '\n\nVuelve a la guerra con tu enlace personal (no lo reenvíes): ' + enlacePersonal(g) : '') + '\n\n' + nombreMando(doc) + '\nPor orden del alto mando'
+    };
+  }
+  definir('despacho', { escribe: true, quien: 'mando' }, function (ctx, p) {
+    var doc = ctx.doc, t = ctx.ahora;
+    exigir(['borrador', 'llamamiento'].indexOf(doc.fase) < 0, 'fase', 'La guerra aún no se ha declarado.');
+    var d = { asunto: txt(p.asunto, 120), texto: parrafo(p.texto, 3000), sello: SELLOS_DESPACHO.indexOf(p.sello) >= 0 ? p.sello : '', boton: p.boton !== false, prueba: !!p.prueba };
+    exigir(d.asunto, 'asunto', 'Falta el asunto del despacho.');
+    exigir(d.texto, 'texto', 'Falta el comunicado.');
+    var ids = Array.isArray(p.ids) ? p.ids : [], todos = porId(despachables(doc));
+    var lista = ids.map(function (id) { return todos[id]; }).filter(function (g, i, l) { return g && l.indexOf(g) === i; });
+    exigir(lista.length, 'nadie', 'Marca al menos a un combatiente.');
+    if (d.prueba) {
+      var m = mandoDe(doc);
+      exigir(m && m.correo, 'correo', 'No tienes correo en esta guerra: añádelo en tu ficha para recibir la prueba.');
+      env.correo(componerDespacho(doc, lista[0], d, m.correo));
+      ctx.sinGuardar = true;
+      return { prueba: true, como: lista[0].nombre };
+    }
+    var enviados = 0, sinCorreo = [], fallos = [];
+    lista.forEach(function (g) {
+      if (!g.correo) { sinCorreo.push(g.nombre); return; }
+      try { env.correo(componerDespacho(doc, g, d, g.correo)); enviados++; }
+      catch (e) { fallos.push(g.nombre); g.correoError = String(e && e.message || e).slice(0, 200); }
+    });
+    // Registro para el cuartel (sólo lo ve el alto mando): los 30 últimos.
+    var reg = doc.despachos || (doc.despachos = []);
+    reg.unshift({ ts: t, asunto: d.asunto, sello: d.sello, para: lista.map(function (g) { return g.id; }), enviados: enviados, sinCorreo: sinCorreo, fallos: fallos });
+    if (reg.length > 30) reg.length = 30;
+    anotar(doc, 'mando', 'despacho', d.asunto + ': ' + enviados + ' correos');
+    return { enviados: enviados, sinCorreo: sinCorreo, fallos: fallos };
+  });
 
   definir('cerrarRonda', { escribe: true, quien: 'mando' }, function (ctx) {
     var doc = ctx.doc;

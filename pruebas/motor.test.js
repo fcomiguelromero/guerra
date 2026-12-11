@@ -1195,6 +1195,47 @@ prueba('género: el motor y la app adivinan igual, y las frases cambian con él 
   assert.strictEqual(app.medallaPremio('rebelde', { nombre: 'Mónica' }), 'Medalla a la más rebelde');
 });
 
+prueba('despacho de guerra: comunicado personalizado a los elegidos, prueba al alto mando y registro sólo en el cuartel', () => {
+  const w = mundo(7), gid = crearGuerra(w);
+  w.falla('fase', () => w.mando('despacho', { guerra: gid, ids: [], asunto: 'x', texto: 'y' }));
+  const g = declarar(w, gid);
+  const [maria, andres, carmen] = [g.id['María'], g.id['Andrés'], g.id['Carmen']];
+  w.falla('nadie', () => w.mando('despacho', { guerra: gid, ids: [], asunto: 'Aviso', texto: 'Hola' }));
+  w.falla('nadie', () => w.mando('despacho', { guerra: gid, ids: [g.id['Fran']], asunto: 'Aviso', texto: 'Hola' }));   // el alto mando no se lo manda a sí mismo
+  w.falla('texto', () => w.mando('despacho', { guerra: gid, ids: [maria], asunto: 'Aviso', texto: '  ' }));
+  w.falla('mando', () => w.do('despacho', { token: g.tok['María'], ids: [andres], asunto: 'Aviso', texto: 'Hola' }));
+  // Prueba: sólo le llega al alto mando, personalizada como el primero, y no queda en el registro.
+  let n0 = w.correos.length;
+  const pr = w.mando('despacho', { guerra: gid, ids: [maria, andres], asunto: 'Recordatorio', texto: 'Hola, {nombre}. Siga así, {soldado}.', sello: 'Aviso', prueba: true });
+  assert.strictEqual(pr.como, 'María');
+  assert.strictEqual(w.correos.length, n0 + 1);
+  assert.strictEqual(w.correos[n0].para, 'fran@ejemplo.test');
+  assert.ok(/^\[Prueba\] Despacho de guerra/.test(w.correos[n0].asunto));
+  assert.ok(w.correos[n0].html.includes('Siga así, soldada.'));
+  assert.ok(!(w.doc(gid).despachos || []).length);
+  // Envío de verdad: cada uno con su nombre y su género, su enlace personal y los sellos.
+  n0 = w.correos.length;
+  const r = w.mando('despacho', { guerra: gid, ids: [maria, andres, carmen, maria], asunto: 'Ordenanzas de {nombre}', texto: 'Se le recuerda la ordenanza 3.\nConfiamos en {el}, {soldado} {nombre}.', sello: 'Recordatorio', boton: true });
+  assert.strictEqual(r.enviados, 3);
+  const nuevos = w.correos.slice(n0), deAndres = nuevos.find((c) => c.para === 'andres@ejemplo.test'), deMaria = nuevos.find((c) => c.para === 'maria@ejemplo.test');
+  assert.strictEqual(deAndres.asunto, 'Despacho de guerra: Ordenanzas de Andrés');
+  assert.ok(deAndres.html.includes('Combatiente Andrés:') && deAndres.html.includes('Confiamos en él, soldado Andrés.'));
+  assert.ok(deMaria.html.includes('Confiamos en ella, soldada María.'));
+  assert.ok(deMaria.html.includes(g.tok['María']) && !deMaria.html.includes(g.tok['Andrés']), 'cada uno, su enlace');
+  assert.ok(deMaria.html.includes('Sólo para sus ojos') && deMaria.html.includes('Recordatorio') && deMaria.html.includes('Despacho de guerra'));
+  // Sin botón y con un sello que no existe: no hay enlace ni segundo sello.
+  n0 = w.correos.length;
+  w.mando('despacho', { guerra: gid, ids: [carmen], asunto: 'Bien hecho', texto: 'Enhorabuena.', sello: 'Inventado', boton: false });
+  assert.ok(!w.correos[n0].html.includes(g.tok['Carmen']));
+  // Registro: el alto mando lo ve en el cuartel; los combatientes, no.
+  const est = w.mando('estado', { guerra: gid });
+  assert.strictEqual(est.mando.despacho.registro.length, 2);
+  assert.strictEqual(est.mando.despacho.registro[1].enviados, 3);
+  assert.ok(!est.mando.despacho.gente.some((x) => x.id === g.id['Fran']));
+  const suyo = w.do('estado', { token: g.tok['María'] });
+  assert.ok(!suyo.mando && !JSON.stringify(suyo).includes('Bien hecho'));
+});
+
 prueba('sello: motor/version.txt coincide con la huella del motor', () => {
   const huella = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'motor', 'motor.js'))).digest('hex');
   assert.strictEqual(fs.readFileSync(path.join(__dirname, '..', 'motor', 'version.txt'), 'utf8').trim(), huella, 'ejecuta: node herramientas/sellar.js');
