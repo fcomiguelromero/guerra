@@ -20,7 +20,7 @@ async function api(accion, p) {
   return j.datos;
 }
 async function pagina(navegador, ancho, alto, hash) {
-  const ctx = await navegador.newContext({ viewport: { width: ancho, height: alto }, deviceScaleFactor: 1 });
+  const ctx = await navegador.newContext({ viewport: { width: ancho, height: alto }, deviceScaleFactor: 1, timezoneId: 'Europe/Madrid' });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errores.push('[' + hash.slice(0, 12) + '] ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errores.push('[' + hash.slice(0, 12) + '] ' + m.text()); });

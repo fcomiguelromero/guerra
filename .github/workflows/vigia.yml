@@ -1,0 +1,34 @@
+# Vigía del cuartel general: cada hora de 7:25 a 22:25 (hora de Madrid en invierno) comprueba que el juego
+# y su cuartel general (Google Apps Script) responden. Si alguno falla tres veces seguidas, la ejecución
+# sale en rojo y GitHub manda un correo al dueño del repositorio.
+name: Vigía del cuartel general
+
+on:
+  schedule:
+    - cron: '25 6-21 * * *'
+  workflow_dispatch:
+
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: El juego se abre
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS -m 30 -o /dev/null https://fcomiguelromero.github.io/guerra/; then echo "Juego en línea"; exit 0; fi
+            sleep 60
+          done
+          echo "::error::La web del juego no responde"; exit 1
+      - name: El cuartel general responde
+        run: |
+          URL=$(grep -o "https://script.google.com/macros/s/[^']*/exec" app/config.js 2>/dev/null || true)
+          if [ -z "$URL" ]; then URL=$(curl -fsS https://fcomiguelromero.github.io/guerra/app/config.js | grep -o "https://script.google.com/macros/s/[^']*/exec"); fi
+          for i in 1 2 3; do
+            R=$(curl -sSL -m 60 "$URL" || true)
+            if echo "$R" | grep -q '"ok":true'; then echo "Cuartel general en línea: $R"; exit 0; fi
+            echo "Intento $i sin respuesta buena: $(echo "$R" | head -c 300)"
+            sleep 60
+          done
+          echo "::error::El cuartel general no responde. Si el juego se queda en «Sin línea con el cuartel general», revisa los permisos de Google del script «App Guerra de la Normalidad»."
+          exit 1
