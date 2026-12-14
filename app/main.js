@@ -1,7 +1,7 @@
 // Arranque: lee el enlace con el que se entra, decide la pantalla y pone en marcha el latido.
-import { S, recordar, refrescar, latido, pintar, ir, marco, registrar, definirPestanas, esc, alPintar } from './base.js?v=68';
-import { animarContadores, animarCarreras } from './graficos.js?v=68';
-import { ponerManifiesto } from './instalar.js?v=68';
+import { S, recordar, refrescar, latido, pintar, ir, marco, registrar, definirPestanas, esc, alPintar } from './base.js?v=69';
+import { animarContadores, animarCarreras } from './graficos.js?v=69';
+import { ponerManifiesto } from './instalar.js?v=69';
 alPintar(ponerManifiesto);
 alPintar(animarContadores);
 alPintar(() => animarCarreras());

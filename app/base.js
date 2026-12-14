@@ -1,6 +1,6 @@
 // Cimientos de las pantallas: conexión con el motor, memoria local, piezas comunes y pintado.
-import { ICONOS as FAMILIA } from './dibujos.js?v=68';
-import { API } from './config.js?v=68';
+import { ICONOS as FAMILIA } from './dibujos.js?v=69';
+import { API } from './config.js?v=69';
 
 const mem = {
   leer(k, d) { try { const v = localStorage.getItem('gn.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -43,8 +43,13 @@ export async function llamar(accion, params = {}, reintentos = 0) {
   const cuerpo = JSON.stringify(Object.assign({ accion }, credenciales(), params));
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo });
-      const j = await r.json();
+      // Si el cuartel general no contesta en 40 segundos, se da por caída la línea (antes se esperaba para siempre).
+      const corte = new AbortController(), plazo = setTimeout(() => corte.abort(), 40000);
+      let j;
+      try {
+        const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo, signal: corte.signal });
+        j = await r.json();
+      } finally { clearTimeout(plazo); }
       if (j.ok) return j.datos;
       const err = new Error(j.error || 'Algo ha fallado.');
       err.codigo = j.codigo || 'interno';
@@ -67,7 +72,14 @@ export function encolar(fn) {
 
 export async function refrescar(forzar) {
   if (!S.guerra) return false;
-  const d = await llamar('estado', forzar || !S.est ? {} : { rev: S.est.rev }, 1);
+  let d;
+  try { d = await llamar('estado', forzar || !S.est ? {} : { rev: S.est.rev }, 1); }
+  catch (err) {
+    // Sin datos todavía: en vez de quedarse en «cargando» para siempre, la pantalla lo dice y deja reintentar.
+    if (!S.est) S.ui.sinCuartel = err.message;
+    throw err;
+  }
+  S.ui.sinCuartel = null;
   S.desfase = d.ahora - Date.now();
   if (d.igual) return false;
   S.est = d;
@@ -95,7 +107,7 @@ export function latido() {
   clearTimeout(reloj);
   const fase = S.est && S.est.guerra.fase;
   const vivo = fase === 'desfile' || (S.est && S.est.duelo && !S.est.duelo.cerrado);
-  const ms = vivo ? 2500 : fase === 'abierta' || fase === 'terminada' ? 10000 : 30000;
+  const ms = vivo ? 2500 : fase === 'abierta' || fase === 'terminada' || S.ui.sinCuartel ? 10000 : 30000;
   reloj = setTimeout(async () => {
     const quieta = /^\/(plan|guerras|entrada|informe|armisticio|ensayo)/.test(S.ruta);
     if (!document.hidden && S.guerra && !enCola && !quieta) {
@@ -277,7 +289,15 @@ function fichaPropia(o) {
       <span class="col" style="gap:2px;min-width:0;text-align:left"><strong class="bc">${esc(g.nombre)}</strong>${grado}</span><span class="peq teal" style="margin-left:auto">Tu carta ›</span></button>`
   };
 }
-export function cargando(texto = 'Cargando') { return `<div class="cargando" role="status">${esc(texto)}…</div>`; }
+export function cargando(texto = 'Cargando') {
+  if (S.ui.sinCuartel && !S.est) {
+    return `<div class="cargando col" role="alert" style="gap:14px;text-align:center;padding:0 18px">
+      <span>Sin línea con el cuartel general</span>
+      <p class="med t2" style="margin:0;text-transform:none;letter-spacing:0;font-family:inherit;max-width:440px">${esc(S.ui.sinCuartel)} Seguimos intentándolo solos cada pocos segundos.</p>
+      <button class="btn medio" data-a="recargar">Reintentar ahora</button></div>`;
+  }
+  return `<div class="cargando" role="status">${esc(texto)}…</div>`;
+}
 
 export function pintar() {
   const raiz = document.getElementById('app');
