@@ -1030,14 +1030,45 @@ function crearMotor(env) {
     if (!papel) return '<p style="margin:18px 0 0"><strong>' + esc(nombreMando(doc)) + '</strong><br><span style="font-size:13px;color:#b3aecf">Alto mando de la guerra</span></p>';
     return '<p style="margin:18px 0 0"><span style="font-family:\'Brush Script MT\',\'Segoe Script\',cursive;font-size:26px;color:#1d2a6b">' + esc(nombreMando(doc)) + '</span><br><span style="font-size:13px;color:#b3aecf">Por orden del alto mando</span></p>';
   }
-  function avisarOfensiva(doc, n, t) {
-    var total = esTorneo(doc) && doc.cuadro ? doc.cuadro.R : totalOfensivas(doc), enviados = 0, torneo = esTorneo(doc) && doc.cuadro;
-    votantes(doc).forEach(function (g) {
-      if (!g.correo || g.estado !== 'activo') return;
+  // Correos en tandas: si al reloj se le acaba el tiempo (Google corta a los 6 minutos) o el cupo diario de Gmail,
+  // los que falten quedan en doc.pendientes y se mandan en la siguiente vuelta del reloj. Así nunca se pierde ni se repite ninguno.
+  function hayMargen() { return (!env.quedaMs || env.quedaMs() > 45000) && (!env.cupo || env.cupo() > 0); }
+  function porTurnos(doc, tipo, n, lista, enviar) {
+    var enviados = 0;
+    for (var i = 0; i < lista.length; i++) {
+      if (!hayMargen()) {
+        var resto = lista.slice(i).map(function (g) { return g.id; });
+        doc.pendientes = (doc.pendientes || []).filter(function (x) { return !(x.tipo === tipo && x.n === n); });
+        doc.pendientes.push({ tipo: tipo, n: n, ids: resto, desde: ahora() });
+        anotar(doc, '', 'correo', plural(resto.length, 'correo aplazado', 'correos aplazados') + ' (' + tipo + '): ' + (env.cupo && env.cupo() <= 0 ? 'sin cupo de Gmail' : 'sin tiempo') + '; salen en la próxima vuelta del reloj');
+        break;
+      }
+      try { enviar(lista[i]); enviados++; } catch (e) { lista[i].correoError = String(e && e.message || e).slice(0, 200); }
+    }
+    return enviados;
+  }
+  function soloDe(ids) { if (!ids) return function () { return true; }; var m = {}; ids.forEach(function (id) { m[id] = true; }); return function (g) { return !!m[g.id]; }; }
+  // Vuelve a intentar lo aplazado. Lo que ya no tiene sentido (una ofensiva que ya tiene otra detrás, una guerra cerrada) se descarta.
+  function reanudar(doc, t) {
+    var cola = doc.pendientes || [];
+    if (!cola.length) return false;
+    doc.pendientes = [];
+    cola.forEach(function (x) {
+      if (t - x.desde > 2 * DIA) return;
+      if (x.tipo === 'ofensiva' && doc.fase === 'abierta' && x.n === (doc.avisadas || 1)) avisarOfensiva(doc, x.n, t, x.ids);
+      else if (x.tipo === 'diana' && doc.fase === 'abierta') tocarDiana(doc, t, x.ids);
+      else if (x.tipo === 'fin' && doc.fase === 'terminada') avisarFin(doc, t, x.ids);
+    });
+    return true;
+  }
+  function avisarOfensiva(doc, n, t, solo) {
+    var total = esTorneo(doc) && doc.cuadro ? doc.cuadro.R : totalOfensivas(doc), torneo = esTorneo(doc) && doc.cuadro, quien = soloDe(solo);
+    var lista = votantes(doc).filter(function (g) {
+      return g.correo && g.estado === 'activo' && quien(g) && batallasDe(doc, g).some(function (b) { return b.of <= n && !votoDe(doc, b, g.id); });
+    });
+    var enviados = porTurnos(doc, 'ofensiva', n, lista, function (g) {
       var debe = batallasDe(doc, g).filter(function (b) { return b.of <= n && !votoDe(doc, b, g.id); }).length;
-      if (!debe) return;
-      try {
-        if (torneo) {
+      if (torneo) {
           var ronda = nombreRonda(n, total), pasan = (doc.cuadro.rondas[n - 2] || []).filter(function (nd) { return nd.bid; }).map(function (nd) { return porId(doc.gente)[nd.pasa].nombre; });
           env.correo({
             para: g.correo, nombre: nombreMando(doc), asunto: doc.nombre + ': ' + (n === total ? '¡llega la final!' : 'se abren los ' + ronda.toLowerCase()).replace('los semifinales', 'las semifinales'),
@@ -1048,7 +1079,6 @@ function crearMotor(env) {
               '¡Sólo puede quedar uno!', { expediente: true, fondo: urlApp() + 'assets/correo-expediente.jpg', fecha: ahora(), pestana: 'Parte de ronda', negociado: 'NEGOCIADO DE OPERACIONES', sello: n === total ? 'Final' : 'Nueva ronda', titulo: ronda }),
             texto: g.nombre + ', se abre ' + ronda.toLowerCase() + '. A votar: ' + enlacePersonal(g)
           });
-          enviados++;
           return;
         }
         env.correo({
@@ -1059,17 +1089,14 @@ function crearMotor(env) {
             'Recibirás un aviso cada día mientras se abran ofensivas.', { expediente: true, fondo: urlApp() + 'assets/correo-expediente.jpg', fecha: ahora(), pestana: 'Parte de ofensiva', negociado: 'NEGOCIADO DE OPERACIONES', sello: n < total ? 'Ofensiva ' + n : 'Última ofensiva', sello2: plural(debe, 'batalla', 'batallas'), titulo: 'Ofensiva ' + n + ' de ' + total }),
           texto: g.nombre + ', se ha abierto la ofensiva ' + n + ' de ' + total + '. A votar: ' + enlacePersonal(g)
         });
-        enviados++;
-      } catch (e) { g.correoError = String(e && e.message || e).slice(0, 200); }
     });
     anotar(doc, '', 'correo', 'Aviso de la ofensiva ' + n + ': ' + enviados + ' correos');
   }
-  function avisarFin(doc, t) {
-    var x = doc.extras, enviados = 0;
-    doc.finAvisado = t;
-    votantes(doc).forEach(function (g) {
-      if (!g.correo) return;
-      try {
+  function avisarFin(doc, t, solo) {
+    var x = doc.extras, quien = soloDe(solo);
+    if (!solo) doc.finAvisado = t;
+    var lista = votantes(doc).filter(function (g) { return g.correo && quien(g); });
+    var enviados = porTurnos(doc, 'fin', 0, lista, function (g) {
         env.correo({
           para: g.correo, nombre: nombreMando(doc), asunto: doc.nombre + ': alto el fuego',
           html: marcoCorreo(doc, '<p style="margin:0 0 14px;font-size:19px;font-weight:bold">' + esc(g.nombre) + ', la guerra ha terminado.</p>' +
@@ -1082,8 +1109,6 @@ function crearMotor(env) {
           texto: g.nombre + ', la guerra ha terminado. ' + textoDesfile(doc) + ' ' + enlacePersonal(g),
           adjuntos: doc.desfileTs ? [{ nombre: 'desfile.ics', tipo: 'text/calendar', texto: icsDesfile(doc, enlacePersonal(g)) }] : []
         });
-        enviados++;
-      } catch (e) { g.correoError = String(e && e.message || e).slice(0, 200); }
     });
     anotar(doc, '', 'correo', 'Aviso de alto el fuego: ' + enviados + ' correos');
   }
@@ -1331,6 +1356,10 @@ function crearMotor(env) {
       emitidas: (doc.pullas || []).filter(function (p) { return p.estado === 'emitida'; }).length,
       proximaDiana: doc.fase === 'abierta' && d.activa ? (d.ultimo || doc.declarada) + d.cadaDias * DIA : null,
       ultimaDiana: d.ultimoInforme || (d.ultimo ? { ts: d.ultimo } : null),
+      // Correos: cuántos quedan hoy en el cupo de Gmail, cuántos hacen falta para avisar a toda la tropa y cuántos esperan turno.
+      cupo: { quedan: env.cupo ? env.cupo() : null, tropa: votantes(doc).filter(function (g) { return g.correo && g.estado === 'activo'; }).length,
+        aplazados: (doc.pendientes || []).reduce(function (n, x) { return n + x.ids.length; }, 0) },
+      copia: (function () { var c = env.leer('copia'); return c ? { ts: c.ts, guerras: c.guerras } : null; })(),
       // Despachos de guerra: a quién se pueden mandar y los últimos enviados.
       despacho: { gente: despachables(doc).map(function (g) { return { id: g.id, correo: !!g.correo }; }), sellos: SELLOS_DESPACHO, registro: doc.despachos || [] },
       correos: doc.gente.filter(function (g) { return g.vota; }).map(function (g) {
@@ -2469,12 +2498,13 @@ function crearMotor(env) {
     return { enviados: tocarDiana(ctx.doc, ctx.ahora) };
   });
 
-  function tocarDiana(doc, t) {
-    var pr = progreso(doc, abiertas(doc, t)), gente = porId(doc.gente), enviados = 0;
+  function tocarDiana(doc, t, solo) {
+    var pr = progreso(doc, abiertas(doc, t)), gente = porId(doc.gente), quien = soloDe(solo), porR = {};
     var frases = doc.diana.frases && doc.diana.frases.length ? doc.diana.frases : null;
-    pr.rezagados.forEach(function (r) {
-      var g = gente[r.id];
-      if (!g.correo) return;
+    pr.rezagados.forEach(function (r) { porR[r.id] = r; });
+    var lista = pr.rezagados.map(function (r) { return gente[r.id]; }).filter(function (g) { return g.correo && quien(g); });
+    var enviados = porTurnos(doc, 'diana', 0, lista, function (g) {
+      var r = porR[g.id];
       var frase = frases ? frases[Math.floor(env.azar() * frases.length)].replace(/\{nombre\}/g, g.nombre).replace(/\{faltan\}/g, r.faltan)
         : g.nombre + ', el enemigo sigue esperando: ' + (r.faltan === 1 ? 'te queda 1 batalla.' : 'te quedan ' + r.faltan + ' batallas.');
       var otros = pr.rezagados.filter(function (x) { return x.id !== r.id; }).map(function (x) { return gente[x.id].nombre + ' (' + x.faltan + ')'; });
@@ -2484,18 +2514,16 @@ function crearMotor(env) {
         'La guerra no termina hasta que ' + (otros.length ? 'votéis todos.' : 'votes.') + '</p>' +
         botonCorreo(enlacePersonal(g), 'Volver a la guerra') +
         '<p style="margin:18px 0 0"><strong>' + esc(nombreMando(doc)) + '</strong><br><span style="font-size:13px;color:#b3aecf">Alto mando de la guerra</span></p>';
-      try {
         env.correo({
           para: g.correo, nombre: nombreMando(doc),
           asunto: doc.nombre + ': toque de diana, te ' + (r.faltan === 1 ? 'queda 1 batalla' : 'quedan ' + r.faltan + ' batallas'),
           html: marcoCorreo(doc, cuerpo, doc.diana.activa ? 'Te tocarán diana cada ' + plural(doc.diana.cadaDias, 'día', 'días') + ' mientras te queden batallas.' : 'Toque de diana del alto mando.', { fondo: urlApp() + 'assets/correo-mapa.jpg', mosaico: true, titulo: 'Toque de diana', ic: 'diana' }),
           texto: frase + '\n\nVuelve a la guerra con tu enlace personal: ' + enlacePersonal(g)
         });
-        enviados++;
-      } catch (e) { g.correoError = String(e && e.message || e).slice(0, 200); }
     });
+    // Para el cuartel: cuándo sonó la última diana, a cuántos les llegó y si alguno falló. Lo que sale después de un aplazamiento se suma al mismo toque.
+    if (solo && doc.diana.ultimoInforme) { doc.diana.ultimoInforme.enviados += enviados; anotar(doc, '', 'diana', enviados + ' toques aplazados'); return enviados; }
     doc.diana.ultimo = t;
-    // Para el cuartel: cuándo sonó la última diana, a cuántos les llegó y si alguno falló.
     doc.diana.ultimoInforme = { ts: t, rezagados: pr.rezagados.length, enviados: enviados, sinCorreo: pr.rezagados.filter(function (r) { return !gente[r.id].correo; }).length };
     anotar(doc, '', 'diana', enviados + ' toques');
     return enviados;
@@ -2701,12 +2729,13 @@ function crearMotor(env) {
   // ------------------------------------------------------------ reloj (cada hora)
 
   function reloj() {
-    var t = ahora(), hora = env.hora();
+    var t = ahora(), hora = env.hora(), quedan = false;
     indice().filter(function (g) { return g.fase === 'abierta' || g.fase === 'terminada' || g.fase === 'desfile' || g.fase === 'publicada'; }).forEach(function (g) {
       env.candado(function () {
         var doc = env.leer('guerra:' + g.id, true);
         if (!doc) return;
         var cambio = madurar(doc, t);
+        if (reanudar(doc, t)) cambio = true;
         var d = doc.diana;
         if (doc.fase === 'abierta' && d.activa && hora >= 10 && hora < 22 && t >= (d.ultimo || doc.declarada) + d.cadaDias * DIA) {
           tocarDiana(doc, t);
@@ -2718,8 +2747,42 @@ function crearMotor(env) {
         }
         if (doc.fase === 'terminada' && !doc.finAvisado && t - doc.terminada < 2 * DIA) { avisarFin(doc, t); cambio = true; }
         if (cambio) guardar(doc);
+        if (doc.pendientes && doc.pendientes.length) quedan = true;
       });
     });
+    // Si quedan correos aplazados, el reloj vuelve en unos minutos en vez de esperar a la hora siguiente.
+    // Si no queda nada, se borra la vuelta extra que hubiera (los activadores de un solo uso no se borran solos).
+    if (env.reprogramar) env.reprogramar(quedan ? (env.cupo && env.cupo() <= 0 ? 60 : 2) : 0);
+    if (hora === 3) copiaDeSeguridad(t);
+  }
+
+  // Copia de seguridad: de madrugada, si algo ha cambiado desde la última, todas las guerras van en un archivo
+  // adjunto a un correo para el alto mando. No incluye las fotos (pesan demasiado), que siguen en la hoja.
+  function huellaTexto(texto) { var h = 5381; for (var i = 0; i < texto.length; i++) h = (h * 33 + texto.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ':' + texto.length; }
+  function copiaDeSeguridad(t) {
+    try {
+      var ids = indice().map(function (g) { return g.id; }), docs = {};
+      ids.forEach(function (id) { var d = env.leer('guerra:' + id, true); if (d) docs[id] = d; });
+      var lista = Object.keys(docs).map(function (id) { return docs[id]; }).sort(function (a, b) { return (b.actualizada || 0) - (a.actualizada || 0); });
+      var para = null;
+      lista.some(function (d) { var m = mandoDe(d); if (m && m.correo) { para = m.correo; return true; } return false; });
+      if (!para || !lista.length) return;
+      var texto = JSON.stringify({ copia: 'Guerra de la Normalidad', version: VERSION, ts: t, indice: env.leer('indice', true), guerras: docs });
+      var previa = env.leer('copia', true) || {}, huella = huellaTexto(texto.replace(/"ts":\d+,/, ''));
+      if (previa.huella === huella && t - previa.ts < 7 * DIA) return;
+      if (env.cupo && env.cupo() < 5) return;          // el cupo de hoy es para la tropa
+      var fecha = new Date(t).toISOString().slice(0, 10);
+      env.correo({
+        para: para, nombre: 'Archivo del cuartel general', asunto: 'Copia de seguridad de la Guerra de la Normalidad · ' + fecha,
+        html: '<p>Copia de seguridad automática de ' + plural(lista.length, 'guerra', 'guerras') + ' (' + lista.map(function (d) { return esc(d.nombre) + ' · ' + esc(d.fase); }).join(', ') + ').</p>' +
+          '<p>Guarda este correo: si algún día se pierde o se estropea la hoja de cálculo, el archivo adjunto permite reconstruir las guerras (sin las fotos). No hace falta abrirlo.</p>' +
+          '<p style="color:#777;font-size:12px">Sólo llega cuando algo ha cambiado desde la copia anterior, y como mucho una vez al día.</p>',
+        texto: 'Copia de seguridad automática de la Guerra de la Normalidad (' + fecha + '). Guarda este correo: el adjunto permite reconstruir las guerras si se pierde la hoja.',
+        adjuntos: [{ nombre: 'guerra-copia-' + fecha + '.json', tipo: 'application/json', texto: texto }]
+      });
+      env.escribir('copia', { ts: t, huella: huella, bytes: texto.length, guerras: lista.length }, 'Última copia de seguridad');
+      anotar(null, '', 'copia', 'Copia de seguridad enviada: ' + lista.length + ' guerras, ' + Math.round(texto.length / 1024) + ' KB');
+    } catch (e) { anotar(null, '', 'copia', 'La copia de seguridad falló: ' + String(e && e.message || e).slice(0, 200)); }
   }
 
   return { atender: atender, reloj: reloj, acciones: Object.keys(ACC) };
@@ -2732,7 +2795,7 @@ function gas(cfg) {
   var libro = SpreadsheetApp.getActiveSpreadsheet();
   var cache = CacheService.getScriptCache();
   var props = PropertiesService.getScriptProperties();
-  var TROZO = 45000, TROZO_CACHE = 30000, hojas = {};
+  var TROZO = 45000, TROZO_CACHE = 30000, hojas = {}, arranque = Date.now();
 
   function hoja(nombre, cabecera) {
     if (hojas[nombre]) return hojas[nombre];
@@ -2842,7 +2905,20 @@ function gas(cfg) {
       }
       MailApp.sendEmail(o);
     },
-    ajuste: function (k) { return props.getProperty(k); }
+    ajuste: function (k) { return props.getProperty(k); },
+    // Tiempo que le queda a esta ejecución: Google corta a los 6 minutos; dejamos margen.
+    quedaMs: function () { return arranque + 330000 - Date.now(); },
+    cupo: function () { try { return MailApp.getRemainingDailyQuota(); } catch (e) { return 100; } },
+    // Una vuelta extra del reloj dentro de unos minutos (una sola a la vez; la anterior se borra).
+    reprogramar: function (minutos) {
+      try {
+        var previo = props.getProperty('reloj:extra');
+        if (!previo && !minutos) return;
+        ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getUniqueId() === previo) ScriptApp.deleteTrigger(tr); });
+        props.deleteProperty('reloj:extra');
+        if (minutos) props.setProperty('reloj:extra', ScriptApp.newTrigger('tictac').timeBased().after(minutos * 60000).create().getUniqueId());
+      } catch (e) { /* sin vuelta extra: se hará en la hora siguiente */ }
+    }
   };
   var motor = crearMotor(env);
 

@@ -1,13 +1,13 @@
 // Pantallas del alto mando: guerras, plan de guerra, cuartel general, armisticio, informe clasificado y mando del desfile.
 import { S, llamar, refrescar, esc, tituloGuerra, nombreRonda, plural, signo, ordinal, enumerar, porId, hace, fecha, diaHora, duracion, poner, preferencia,
-  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=69';
-import { escena } from './monigotes.js?v=69';
-import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=69';
-import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=69';
-import { gen, tituloPremio, adivinarSexo } from './genero.js?v=69';
-import { recortarFoto } from './recorte.js?v=69';
-import { icono, ILU } from './dibujos.js?v=69';
-import { frente, filaRezagados } from './graficos.js?v=69';
+  ico, avatar, marco, cargando, pintar, ir, aviso, registrar, accion, alEntrar, recordar, pedirFotos } from './base.js?v=70';
+import { escena } from './monigotes.js?v=70';
+import { etiquetaSiguiente, listaPremios, tablaFinal, listaCuriosidades, TITULOS, pantallaDesfile, campeonesPregunta, bloqueParejas } from './combate.js?v=70';
+import { botonCartel, imagenTropa, abrirBando } from './carteles.js?v=70';
+import { gen, tituloPremio, adivinarSexo } from './genero.js?v=70';
+import { recortarFoto } from './recorte.js?v=70';
+import { icono, ILU } from './dibujos.js?v=70';
+import { frente, filaRezagados } from './graficos.js?v=70';
 
 const NOMBRE_FASE = { borrador: 'Borrador', llamamiento: 'Llamamiento a filas', abierta: 'En guerra', terminada: 'Alto el fuego', desfile: 'De desfile', publicada: 'Terminada' };
 const EXTRAS = [
@@ -766,6 +766,7 @@ registrar('/cuartel', () => {
       <div class="fila entre"><span class="med t2">${m.proximaDiana ? 'Próximo toque de diana: ' + diaHora(m.proximaDiana) : 'Toque de diana automático desactivado'}</span><button class="btn chico" data-a="tocarDiana">Tocar diana</button></div>
       ${m.ultimaDiana ? `<p class="peq t2" style="margin:4px 0 0">Último toque: ${diaHora(m.ultimaDiana.ts)}${m.ultimaDiana.rezagados == null ? '' : m.ultimaDiana.rezagados === 0 ? ' · nadie iba con retraso, así que no salió ningún correo' : ` · ${plural(m.ultimaDiana.enviados, 'correo enviado', 'correos enviados')} a ${plural(m.ultimaDiana.rezagados, 'rezagado', 'rezagados')}${m.ultimaDiana.sinCorreo ? ` (${m.ultimaDiana.sinCorreo} sin correo)` : ''}${m.ultimaDiana.enviados < m.ultimaDiana.rezagados - (m.ultimaDiana.sinCorreo || 0) ? ' · alguno falló: revisa los correos de las cartas' : ''}`}</p>` : m.proximaDiana ? '<p class="peq t2" style="margin:4px 0 0">Aún no ha sonado ninguna diana en esta guerra.</p>' : ''}`
         : '<p class="med t2">Ya ha votado todo el mundo. La guerra se cierra sola en unos segundos.</p>'}</section>` : ''}
+    ${intendencia(m, abierta)}
     ${abierta ? `<section class="caja"><h2 class="h2">Cartel de la guerra</h2><p class="med t2">Para el grupo de WhatsApp: todos los combatientes, el nombre de la guerra y la pregunta.</p>${botonCartel('guerra', ico('wasap') + 'Compartir el cartel')}</section>` : ''}
     ${fase === 'publicada' && !(e.duelo && !e.duelo.cerrado) ? `<section class="caja oro"><h2 class="h2">La victoria</h2><div class="fila" style="flex-wrap:wrap">${botonCartel('podio', ico('wasap') + 'Cartel de la victoria', 'btn oro medio crece')}${botonCartel('diploma', 'Cruz al mérito', 'btn linea medio crece')}</div></section>` : ''}
     ${abierta && !e.guerra.cuadro ? `<section class="caja"><h2 class="h2">Refuerzos</h2>
@@ -811,6 +812,20 @@ accion('moderar', async (v) => {
   await refrescar(true);
   if (si === '2') aviso(`Pulla en antena y ${plural(r.avisados, 'correo enviado', 'correos enviados')}.`, true); else pintar();
 });
+// Intendencia: el cupo diario de correos de Gmail, los avisos que esperan turno y la última copia de seguridad.
+// Sólo se ve en el cuartel; con la guerra abierta avisa en rosa si el cupo no llega para toda la tropa.
+function intendencia(m, abierta) {
+  const c = m.cupo, cp = m.copia;
+  if (!c && !cp) return '';
+  const corto = c && c.quedan != null && abierta && c.quedan < c.tropa + 5;
+  const lineas = [];
+  if (c && c.quedan != null) lineas.push(`Correos que aún puede mandar hoy el cuartel: <strong>${c.quedan}</strong>${c.tropa ? ` (un aviso a toda la tropa son ${c.tropa})` : ''}.`);
+  if (corto) lineas.push(c.quedan ? 'Quedan pocos: si no llegan para todos, los que falten saldrán solos en cuanto Gmail renueve el cupo.' : 'Gmail no deja mandar más correos hoy. Los avisos que falten saldrán solos en cuanto renueve el cupo.');
+  if (c && c.aplazados) lineas.push(`${plural(c.aplazados, 'correo espera', 'correos esperan')} turno: saldrán en la próxima vuelta del reloj.`);
+  lineas.push(cp ? `Última copia de seguridad: ${diaHora(cp.ts)}, por correo a tu buzón.` : 'La copia de seguridad llega a tu correo de madrugada, cuando haya cambios.');
+  return `<section class="caja${corto || (c && c.aplazados) ? ' rosa' : ''}"><h2 class="h2">Intendencia</h2>${lineas.map((l) => `<p class="peq t2" style="margin:4px 0 0">${l}</p>`).join('')}</section>`;
+}
+
 accion('tocarDiana', async () => { const r = await llamar('tocarDiana'); await refrescar(true); aviso(`Diana tocada: ${plural(r.enviados, 'correo', 'correos')}.`, true); });
 accion('reenviar', async (id) => { await llamar('reenviarOrden', { id }); aviso('Orden de movilización reenviada.', true); });
 // ---------------------------------------------------------------- refuerzos: alguien que se incorpora con la guerra empezada

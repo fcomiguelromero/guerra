@@ -9,7 +9,7 @@ function semilla(n) { return function () { n |= 0; n = n + 0x6D2B79F5 | 0; let t
 
 function mundo(seed) {
   const docs = new Map(), fotos = new Map(), azar = semilla(seed || 1);
-  const w = { t: Date.UTC(2026, 10, 12, 17, 0, 0), correos: [], registro: [], hora: 12, n: 0 };
+  const w = { t: Date.UTC(2026, 10, 12, 17, 0, 0), correos: [], copias: [], registro: [], hora: 12, n: 0, quedaMs: Infinity, cupo: null, vueltas: [] };
   const env = {
     ahora: () => w.t, azar, hora: () => w.hora, inicioDia: (ts) => ts - ts % 86400000,
     id: (n) => { let s = ''; while (s.length < n) s += Math.floor(azar() * 36).toString(36); return s; },
@@ -19,7 +19,8 @@ function mundo(seed) {
     leerFoto: (id) => fotos.get(id) || null, escribirFoto: (id, d) => fotos.set(id, d),
     registrar: (f) => w.registro.push(f),
     candado: (fn) => fn(),
-    correo: (m) => { if (/falla/.test(m.para)) throw new Error('buzón inexistente'); w.correos.push(m); },
+    correo: (m) => { if (/falla/.test(m.para)) throw new Error('buzón inexistente'); if (w.cupo != null) { if (w.cupo <= 0) throw new Error('Service invoked too many times for one day: email.'); w.cupo--; } (/^Copia de seguridad/.test(m.asunto) ? w.copias : w.correos).push(m); },
+    quedaMs: () => w.quedaMs, cupo: () => (w.cupo == null ? 100 : w.cupo), reprogramar: (min) => { w.vueltas.push(min); },
     ajuste: (k) => ({ CLAVE_MANDO: 'clave-mando', URL_APP: 'https://ejemplo.test/guerra/' })[k]
   };
   w.motor = M.crear(env);
@@ -1234,6 +1235,72 @@ prueba('despacho de guerra: comunicado personalizado a los elegidos, prueba al a
   assert.ok(!est.mando.despacho.gente.some((x) => x.id === g.id['Fran']));
   const suyo = w.do('estado', { token: g.tok['María'] });
   assert.ok(!suyo.mando && !JSON.stringify(suyo).includes('Bien hecho'));
+});
+
+prueba('correos en tandas: sin tiempo, los avisos se aplazan y salen en la vuelta siguiente, sin repetir', () => {
+  const w = mundo(18);
+  const id = crearGuerra(w, { nombres: NOMBRES.slice(0, 6), plan: { ritmo: 'diaria', diana: { activa: false } } });
+  declarar(w, id);
+  const n0 = w.correos.length;
+  w.pasa(17 * 3600000);                         // al día siguiente, 10:00: se abre la ofensiva 2
+  w.quedaMs = 0;                                  // al reloj se le ha acabado el tiempo
+  w.motor.reloj();
+  assert.strictEqual(w.correos.length, n0, 'sin tiempo no sale nada');
+  let doc = w.doc(id);
+  assert.strictEqual(doc.avisadas, 2, 'la ofensiva queda anotada como avisada');
+  assert.strictEqual(doc.pendientes.length, 1);
+  const esperados = doc.pendientes[0].ids.length;
+  assert.ok(esperados >= 4, 'quedan los avisos pendientes');
+  assert.strictEqual(w.vueltas[w.vueltas.length - 1], 2, 'el reloj pide volver en dos minutos');
+  w.quedaMs = Infinity; w.pasa(120000); w.motor.reloj(); w.motor.reloj();
+  const avisos = w.correos.slice(n0);
+  assert.strictEqual(avisos.length, esperados, 'salen los aplazados, una sola vez');
+  assert.strictEqual(new Set(avisos.map((m) => m.para)).size, esperados);
+  assert.ok(avisos.every((m) => /se abre la ofensiva 2/.test(m.asunto)));
+  assert.strictEqual(w.doc(id).pendientes.length, 0);
+  assert.strictEqual(w.vueltas[w.vueltas.length - 1], 0, 'sin pendientes, se borra la vuelta extra');
+  assert.ok(w.registro.some((f) => /correos aplazados/.test(f[4])), 'queda anotado en el registro');
+});
+
+prueba('correos en tandas: si se acaba el cupo de Gmail, los que faltan esperan y el cuartel lo ve', () => {
+  const w = mundo(19);
+  const id = crearGuerra(w, { nombres: NOMBRES.slice(0, 6), plan: { ritmo: 'diaria', diana: { activa: false } } });
+  declarar(w, id);
+  const n0 = w.correos.length;
+  w.cupo = 2;
+  w.pasa(17 * 3600000); w.motor.reloj();
+  assert.strictEqual(w.correos.length, n0 + 2, 'salen los que caben en el cupo');
+  const doc = w.doc(id), resto = doc.pendientes[0].ids.length;
+  assert.ok(resto >= 2);
+  assert.strictEqual(w.vueltas[w.vueltas.length - 1], 60, 'sin cupo, vuelve a probar dentro de una hora');
+  const vista = w.mando('estado', { guerra: id });
+  assert.strictEqual(vista.mando.cupo.quedan, 0);
+  assert.strictEqual(vista.mando.cupo.aplazados, resto);
+  assert.ok(vista.mando.cupo.tropa >= 5);
+  w.cupo = 100; w.pasa(3600000); w.motor.reloj();
+  assert.strictEqual(w.correos.length, n0 + 2 + resto, 'con cupo nuevo salen los demás');
+  assert.ok(!doc.gente.some((g) => g.correoError), 'nadie queda marcado con error');
+});
+
+prueba('copia de seguridad: de madrugada, al alto mando, sólo si algo ha cambiado', () => {
+  const w = mundo(20);
+  const id = crearGuerra(w, { nombres: NOMBRES.slice(0, 4) });
+  declarar(w, id);
+  w.hora = 3; w.motor.reloj();
+  assert.strictEqual(w.copias.length, 1, 'llega la copia');
+  const c = w.copias[0], mando = w.doc(id).gente.find((g) => g.mando);
+  assert.strictEqual(c.para, mando.correo);
+  const datos = JSON.parse(c.adjuntos[0].texto);
+  assert.ok(datos.guerras[id] && datos.guerras[id].votos, 'lleva la guerra entera');
+  w.pasa(86400000); w.motor.reloj();
+  assert.strictEqual(w.copias.length, 1, 'sin cambios no se repite');
+  w.hora = 12;
+  const g = { tok: {} }; w.doc(id).gente.forEach((x) => { g.tok[x.nombre] = x.token; });
+  const est = w.do('estado', { token: g.tok['María'] }), b = est.batallas.find((x) => x.mia && !x.voto);
+  w.do('votar', { token: g.tok['María'], batalla: b.id, elegido: b.a });
+  w.pasa(86400000); w.hora = 3; w.motor.reloj();
+  assert.strictEqual(w.copias.length, 2, 'con cambios, copia nueva');
+  assert.ok(w.mando('estado', { guerra: id }).mando.copia.ts, 'el cuartel sabe cuándo fue la última');
 });
 
 prueba('sello: motor/version.txt coincide con la huella del motor', () => {
